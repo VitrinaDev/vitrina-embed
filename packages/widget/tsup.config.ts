@@ -72,6 +72,25 @@ export default defineConfig([
     },
   },
   {
+    // 6. Standalone lead form -> dist/lead-form.global.js (package.json exports
+    //    "./lead-form", embed#53): auto-mounts on [data-vitrina-form]; served by
+    //    the API at /lead-form.js (app#10806). Imports only src/lead-form/ and
+    //    the small helpers it reuses (theme, fonts, attribution).
+    entry: { 'lead-form': 'src/lead-form-tag.ts' },
+    format: ['iife'],
+    platform: 'browser',
+    target: 'es2019',
+    dts: false,
+    minify: true,
+    sourcemap: false,
+    clean: false,
+    globalName: 'VitrinaLeadForm',
+    outDir: 'dist',
+    outExtension() {
+      return { js: '.global.js' };
+    },
+  },
+  {
     // 4. Lazy boot stub -> dist/boot.global.js (package.json exports "./boot",
     //    embed#25): queues API calls and injects widget.js on first
     //    interaction, idle + 4 s, or the auto-open timer. Imports nothing.

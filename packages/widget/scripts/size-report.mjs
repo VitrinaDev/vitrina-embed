@@ -4,6 +4,7 @@
 //   boot.global.js   — what a fast page loads BEFORE interaction (spec v3 §6.2)
 //   loader.global.js — the full widget, loaded lazily by boot (or directly)
 //   tag.global.js    — the combined tag (widget + Atribu tracker)
+//   lead-form.global.js — the standalone lead form (embed#53)
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,7 @@ const budgets = {
   'boot.global.js': 2 * KB,
   'loader.global.js': 64 * KB,
   'tag.global.js': 66 * KB,
+  'lead-form.global.js': 13 * KB, // measured 12.0 KB (12,282 B) at 0.28.0
 };
 let failed = false;
 for (const [file, budget] of Object.entries(budgets)) {
@@ -22,7 +24,7 @@ for (const [file, budget] of Object.entries(budgets)) {
   const ok = gz <= budget;
   if (!ok) failed = true;
   console.log(
-    `${ok ? 'ok  ' : 'OVER'} ${file.padEnd(18)} raw ${(buf.length / KB).toFixed(1).padStart(6)} KB  gzip ${(gz / KB).toFixed(1).padStart(5)} KB  budget ${(budget / KB).toFixed(0)} KB`,
+    `${ok ? 'ok  ' : 'OVER'} ${file.padEnd(20)} raw ${(buf.length / KB).toFixed(1).padStart(6)} KB  gzip ${(gz / KB).toFixed(1).padStart(5)} KB  budget ${(budget / KB).toFixed(0)} KB`,
   );
 }
 process.exit(failed ? 1 : 0);
