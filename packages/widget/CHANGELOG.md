@@ -1,5 +1,24 @@
 # @vitrina/widget
 
+## 0.28.0
+
+**Standalone lead form** (embed#53). Minor. Additive: a new script and a new folder; the chat widget, `tag.js`,
+`boot.js` and `visor.js` import no file that changed.
+
+- **`lead-form.global.js`** (`@vitrina/widget/lead-form`, served by the API at `/lead-form.js`): auto-mounts on every
+  `[data-vitrina-form="fm_…"]`, fetches `GET /public/forms/{id}` and posts `POST /public/forms/{id}/submissions`.
+- **`src/lead-form/`**: `mountLeadForm(el, { formId | definition, apiBaseUrl, submit?, onDone?, navigate? })`. Name and
+  WhatsApp number (Chilean mobile or international, formatted as typed), email required/optional/hidden, the eight
+  question types (`short_text`, `long_text`, `number`, `date`, `single_choice`, `multiple_choice`, `dropdown`,
+  `yes_no`), consent as a notice or a checkbox, honeypot `hp_website`, draft kept for the tab (never the consent).
+  Validation on submit, then live; the first bad field gets the focus; errors are announced.
+- After sending: the success message inline, the alternative message when `qualified === false` and the form has
+  one, or the redirect. `onDone` and a `vitrina-form:done` event on the host element.
+- Look: the workspace brand (accent, font, radius, light/dark) and the form's own look as custom properties on
+  `:host`; `all: initial` inside, so the page's CSS neither reaches in nor out. The custom CSS slot is empty until
+  embed#56. Single screen only; `mode: 'steps'` renders as one screen until embed#55.
+- Attribution: `first_touch` / `last_touch` from the package's clinic attribution, the Atribu visitor id, `_fbp`/`_fbc`.
+
 ## 0.27.0
 
 **Brand palette, heading face and host Home actions.** Minor. Additive and opt-in: a page that sets none of the

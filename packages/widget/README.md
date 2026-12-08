@@ -265,6 +265,36 @@ The rule, in full:
 
 ---
 
+## Lead form (`lead-form.js`)
+
+A workspace's form from *Formularios de captación*, drawn on any page in its
+own shadow root (the page's CSS cannot reach it, and its CSS cannot reach the
+page). Paste where the form goes:
+
+```html
+<div data-vitrina-form="fm_XXXXXXXXXXXX"></div>
+<script src="https://api.vitrinadev.com/lead-form.js" async></script>
+```
+
+- Every `[data-vitrina-form]` element is mounted; the value is the form's public
+  id. `data-api` (on the element or the script) overrides the API base, which
+  defaults to the script's own origin + `/api/v1`. Elements added later:
+  `VitrinaLeadForm.scan()`.
+- No key: `GET /public/forms/{id}` and `POST /public/forms/{id}/submissions` are
+  public and origin-locked to the form's allowed domains, so the page must be
+  served over http(s) from one of them (`file://` is refused).
+- The submission carries the ad click (UTMs, `fbclid`/`gclid`, remembered for
+  the tab), the Atribu visitor id and the `_fbp`/`_fbc` cookies.
+- After sending: the form's message inline (or its alternative message when the
+  answers do not qualify), or its redirect. The host element also emits
+  `vitrina-form:done` with `{ public_id, status, qualified, shown, redirect }`.
+
+Programmatic: `mountLeadForm(el, { formId, apiBaseUrl, onDone })`, or
+`{ definition, submit }` for a host that already holds the served form and
+submits through its own server. Wire types: `src/lead-form/wire.ts`.
+
+---
+
 ## Configuration options
 
 | Option           | Type                          | Required | Default            | Description                                                                 |
