@@ -293,6 +293,19 @@ Programmatic: `mountLeadForm(el, { formId, apiBaseUrl, onDone })`, or
 `{ definition, submit }` for a host that already holds the served form and
 submits through its own server. Wire types: `src/lead-form/wire.ts`.
 
+### Step-by-step mode
+
+A form saved with «Por pasos» (`content.mode: 'steps'`) shows one question per
+screen with a progress bar, then a last screen with the name, WhatsApp, email
+(per the form) and consent, where it is sent. «Siguiente» checks the screen;
+«Atrás» never does. A single-answer pick (single choice, dropdown, Sí/No) moves
+on by itself after a short beat; arrow keys only browse, Enter moves on. Each
+step change is announced to screen readers and focuses the new question; the
+tab's draft remembers the screen. Motion is a 200 ms slide that respects
+`prefers-reduced-motion`, and the card's height follows smoothly so the page
+below does not jump. Same submission, same honeypot, same attribution as the
+single screen. A form with no question is drawn as a single screen.
+
 ---
 
 ## Configuration options

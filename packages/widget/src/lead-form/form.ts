@@ -5,11 +5,11 @@
 //   - a host that already holds the definition and its own submit (the
 //     template, vitrina-template#136): `{ definition, submit }`, no fetch.
 //
-// Shape of the controller, so step-by-step (embed#55) is an addition and not a
-// rewrite: the fields are built once as FieldViews (`fields.ts`), the rules are
-// pure (`validate.ts`), and a LAYOUT arranges the views. `single` appends them
-// all; `steps` will show one per screen with a progress bar and validate the
-// screen's fields on «Siguiente», then reuse the same submit below.
+// Shape of the controller: the fields are built once as FieldViews
+// (`fields.ts`), the rules are pure (`validate.ts`), and a LAYOUT arranges the
+// views. `single` appends them all; `steps` (embed#55, `steps.ts`) shows one
+// question per screen, then the contact fields, and validates each screen on
+// «Siguiente»; both send through the same submit below, so the body is the same.
 //
 // Never throws into the host page: a bad definition, a dead network, a host
 // callback that throws — each ends in a message inside the form, never an
@@ -19,6 +19,7 @@ import { validateHttpUrl } from '../theme';
 import { captureFormClick, leadFormAttribution } from './attribution';
 import { COPY } from './copy';
 import { consentField, emailField, h, nameField, phoneField, questionField, type FieldContext, type FieldView } from './fields';
+import { stepsLayout, type Arrangement } from './steps';
 import { BASE_CSS, hostVarsCss, loadBrandFont, resolveLook } from './styles';
 import { EMPTY_VALUES, checkLead, fieldOrder, renderableQuestions, type FieldErrors, type FieldKey, type LeadFormValues } from './validate';
 import {
@@ -61,14 +62,47 @@ export interface LeadFormHandle {
 }
 
 type Phase = 'idle' | 'sending' | 'sent' | 'failed';
-type Layout = (form: HTMLFormElement, views: FieldView[]) => void;
 
-/** `single`: every field on one screen. `steps` joins in embed#55. */
-const LAYOUTS: Record<string, Layout> = {
-  single: (form, views) => {
-    for (const v of views) form.append(v.root);
-  },
+/** What a layout is handed: the built fields and the controller's parts. */
+interface LayoutInput {
+  form: HTMLFormElement;
+  content: LeadFormContent;
+  views: FieldView[];
+  honeypot: HTMLElement;
+  alert: HTMLElement;
+  button: HTMLButtonElement;
+  notice: HTMLElement | null;
+  /** A restored draft's screen (steps). */
+  start: number;
+  check(keys: FieldKey[]): FieldErrors;
+  announce(text: string): void;
+  onStep(index: number): void;
+}
+type Layout = (input: LayoutInput) => Arrangement;
+
+const AUTO_ADVANCE_TYPES = ['single_choice', 'dropdown', 'yes_no'];
+
+/** `single`: every field on one screen (the default). */
+const single: Layout = ({ form, content, views, honeypot, alert, button, notice }) => {
+  for (const v of views) form.append(v.root);
+  form.append(honeypot, alert, button);
+  if (notice) form.append(notice);
+  return { order: fieldOrder(content), reveal() {}, submitting: () => true, setBusy() {}, destroy() {} };
 };
+
+/** `steps`: one question per screen, the contact fields last. No question: one screen. */
+const steps: Layout = (input) => {
+  const questions = input.views.filter((v) => v.key.startsWith('q:'));
+  if (questions.length === 0) return single(input);
+  const auto = new Set<FieldKey>(
+    renderableQuestions(input.content)
+      .filter((q) => AUTO_ADVANCE_TYPES.includes(q.type))
+      .map((q) => `q:${q.id}` as const),
+  );
+  return stepsLayout({ ...input, questions, contact: input.views.filter((v) => !v.key.startsWith('q:')), autoAdvance: auto });
+};
+
+const LAYOUTS: Record<string, Layout> = { single, steps };
 
 let instances = 0;
 
@@ -86,7 +120,7 @@ function uuid(): string {
 
 const draftKey = (publicId: string): string => `vitrina:lead-form:draft:${publicId || 'inline'}`;
 
-function readDraft(publicId: string): LeadFormValues | null {
+function readDraft(publicId: string): { values: LeadFormValues; step: number } | null {
   try {
     const raw = window.sessionStorage?.getItem(draftKey(publicId));
     if (!raw) return null;
@@ -99,18 +133,23 @@ function readDraft(publicId: string): LeadFormValues | null {
       }
     }
     const s = (x: unknown, max: number): string => (typeof x === 'string' ? x.slice(0, max) : '');
+    const step = (v as { step?: unknown }).step;
     // Consent is given again on every visit, never restored.
-    return { name: s(v.name, 200), phone: s(v.phone, 40), email: s(v.email, 254), answers, consent: false };
+    return {
+      values: { name: s(v.name, 200), phone: s(v.phone, 40), email: s(v.email, 254), answers, consent: false },
+      step: typeof step === 'number' && Number.isInteger(step) && step > 0 ? Math.min(step, 8) : 0,
+    };
   } catch {
     return null;
   }
 }
 
-function saveDraft(publicId: string, values: LeadFormValues): void {
+/** `step`: the screen a step-by-step form was on; absent on a single screen. */
+function saveDraft(publicId: string, values: LeadFormValues, step?: number): void {
   try {
     const { consent: _c, ...keep } = values;
     void _c;
-    window.sessionStorage?.setItem(draftKey(publicId), JSON.stringify(keep));
+    window.sessionStorage?.setItem(draftKey(publicId), JSON.stringify(step === undefined ? keep : { ...keep, step }));
   } catch {
     /* storage blocked: the form is simply not restored on reload */
   }
@@ -144,6 +183,7 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
   root.append(h('style', { text: BASE_CSS }), themeStyle, customStyle, card);
   themeStyle.textContent = hostVarsCss(resolveLook(null, null));
   let destroyed = false;
+  let arrangement: Arrangement | null = null;
 
   const announce = (text: string): void => {
     live.textContent = text;
@@ -162,11 +202,16 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
     loadBrandFont(def.brand);
     captureFormClick(window);
 
-    const values: LeadFormValues = readDraft(publicId) ?? { ...EMPTY_VALUES, answers: {} };
+    const draft = readDraft(publicId);
+    const values: LeadFormValues = draft?.values ?? { ...EMPTY_VALUES, answers: {} };
     // One source_ref + event_id per form VIEW: a retry after a failure reuses them.
     const ids = { source_ref: uuid(), event_id: uuid() };
     let phase: Phase = 'idle';
     let tried = false;
+    // Steps: the fields of the screens already checked keep showing their errors live.
+    const checked = new Set<FieldKey>();
+    let step: number | undefined;
+    let arr: Arrangement | null = null;
 
     const form = h('form', { novalidate: true });
     const alert = h('div', { class: 'alert', role: 'alert', hidden: true }, h('p', {}, h('b', { text: COPY.failTitle }), COPY.failText));
@@ -177,6 +222,7 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
       phase = next;
       const busy = next === 'sending' || next === 'sent';
       button.disabled = busy;
+      arr?.setBusy(busy);
       form.setAttribute('aria-busy', busy ? 'true' : 'false');
       alert.hidden = next !== 'failed';
       button.textContent = busy ? COPY.sending : next === 'failed' ? COPY.retry : content.submit_label || COPY.submit;
@@ -187,34 +233,63 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
       for (const v of views) v.setError(errors[v.key]);
     };
     const focusFirst = (errors: FieldErrors): void => {
-      const first = fieldOrder(content).find((k) => errors[k]);
+      const first = (arr?.order ?? fieldOrder(content)).find((k) => errors[k]);
+      if (first) arr?.reveal(first);
       views.find((v) => v.key === first)?.focusEl.focus();
+    };
+    const shownErrors = (): FieldErrors => {
+      const check = checkLead(content, values);
+      if (check.ok) return {};
+      if (tried) return check.errors;
+      const out: FieldErrors = {};
+      for (const k of checked) if (check.errors[k]) out[k] = check.errors[k];
+      return out;
     };
 
     const ctx: FieldContext = {
       uid: `vf${(instances += 1)}`,
       values,
       changed: () => {
-        saveDraft(publicId, values);
-        if (tried) {
-          const check = checkLead(content, values);
-          applyErrors(check.ok ? {} : check.errors);
-        }
+        saveDraft(publicId, values, step);
+        if (tried || checked.size > 0) applyErrors(shownErrors());
         if (phase === 'failed') setPhase('idle');
       },
     };
     views = buildViews(ctx, content);
-    (LAYOUTS[content.mode ?? 'single'] ?? LAYOUTS.single!)(form, views);
-
-    form.append(
+    const layout = LAYOUTS[content.mode ?? 'single'] ?? single;
+    // The first screen of a restored draft: its saved one, or the first question left unanswered before it.
+    let start = draft?.step ?? 0;
+    const draftCheck = checkLead(content, values);
+    if (!draftCheck.ok) {
+      const firstBad = renderableQuestions(content).findIndex((q) => draftCheck.errors[`q:${q.id}`]);
+      if (firstBad >= 0) start = Math.min(start, firstBad);
+    }
+    arr = layout({
+      form,
+      content,
+      views,
       // Honeypot: off screen, out of the tab order; a human never fills it.
-      h('div', { class: 'hp', 'aria-hidden': 'true' }, h('label', {}, COPY.honeypotLabel, honeypot)),
+      honeypot: h('div', { class: 'hp', 'aria-hidden': 'true' }, h('label', {}, COPY.honeypotLabel, honeypot)),
       alert,
       button,
-    );
-    if (content.consent.mode === 'notice' && content.consent.text) {
-      form.append(h('p', { class: 'note', text: content.consent.text }));
-    }
+      notice: content.consent.mode === 'notice' && content.consent.text ? h('p', { class: 'note', text: content.consent.text }) : null,
+      start,
+      check: (keys) => {
+        for (const k of keys) checked.add(k);
+        const errors = shownErrors();
+        applyErrors(errors);
+        return errors;
+      },
+      announce,
+      onStep: (i) => {
+        step = i;
+        saveDraft(publicId, values, step);
+      },
+    });
+    arrangement = arr;
+    // A step-by-step form remembers its screen with the draft from the first keystroke.
+    const questionCount = renderableQuestions(content).length;
+    if (layout === steps && questionCount > 0) step = Math.min(start, questionCount);
 
     const finish = (result: { status: 'received' | 'duplicate'; qualified: boolean | null }): void => {
       const alt = result.qualified === false ? content.not_qualified_message || null : null;
@@ -250,6 +325,7 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
 
     const onSubmit = async (): Promise<void> => {
       if (phase === 'sending' || phase === 'sent') return;
+      if (arr && !arr.submitting()) return;
       tried = true;
       const check = checkLead(content, values);
       if (!check.ok) {
@@ -338,6 +414,7 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
     ready,
     destroy() {
       destroyed = true;
+      arrangement?.destroy();
       while (root.firstChild) root.removeChild(root.firstChild);
     },
   };

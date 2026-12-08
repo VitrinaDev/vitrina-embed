@@ -22,6 +22,12 @@ export const COPY = {
   sending: 'Enviando…',
   retry: 'Intentar de nuevo',
 
+  // Step-by-step mode (embed#55).
+  back: 'Atrás',
+  next: 'Siguiente',
+  stepQuestion: (i: number, n: number) => `Pregunta ${i} de ${n}`,
+  stepContact: 'Último paso: tus datos',
+
   errName: 'Escribe tu nombre.',
   errPhoneEmpty: 'Escribe tu número de WhatsApp.',
   errPhoneChile: 'Revisa tu número: son 9 dígitos y parte con 9.',

@@ -1,5 +1,34 @@
 # @vitrina/widget
 
+## 0.29.0
+
+**Lead form: step-by-step mode** (embed#55, decision W4). Minor. Opt-in per form: `content.mode: 'steps'`; a form
+without it, or with `'single'`, draws exactly the 0.28.0 form and sends exactly the 0.28.0 body. The chat widget,
+`tag.js`, `boot.js` and `visor.js` import no file that changed. No wire change.
+
+- **One question per screen**, in the form's order, then ONE last screen with the contact fields (name, WhatsApp,
+  email by the form's setting) and the consent, where the submit button lives. A progress line («Pregunta 2 de 4»,
+  then «Último paso: tus datos») and a bar in the brand accent.
+- **«Siguiente»** validates the screen's fields with the single screen's messages (focus on the first bad one,
+  «Revisa el campo marcado.» announced); Enter in an input does the same, a long text keeps its new line; a submit
+  event before the last screen is a «Siguiente», never a send. **«Atrás»** never validates and keeps the answers.
+- **Auto-advance**: `single_choice`, `dropdown` and `yes_no` move on 350 ms after a pick with the pointer, Space or a
+  tap. Arrow keys only browse the options (a radio group or a closed select changes value on arrows), then Enter or
+  «Siguiente» moves on. «Atrás» during the beat cancels it. Text, number, date and `multiple_choice` wait for
+  «Siguiente».
+- **Accessibility**: a step change announces the new position in the form's live region and focuses the new
+  screen's first control (a picked radio when there is one); the first draw focuses nothing. Hidden screens are
+  `hidden` (out of the tab order and the accessibility tree).
+- **Draft**: the tab's draft also remembers the screen (`step`); it reopens there, never past a required question
+  left unanswered, and never focuses on reopening. A single-screen draft is unchanged (no `step`).
+- **Server 422**: a refused field brings its screen back and is focused («Revisa esta respuesta.»).
+- **Same submit**: honeypot, attribution, `source_ref`/`event_id`, thank-you, alternative message and redirect are
+  the single screen's code path; a test asserts the body is identical for the same answers.
+- **Motion**: the incoming screen slides and fades in (200 ms) and the card's height follows (200 ms), so the host
+  page below moves smoothly instead of jumping; both off under `prefers-reduced-motion`. CSS only, in the shadow root.
+- **Fallback**: a `steps` form with no drawable question is drawn as a single screen.
+- Bundle: `lead-form.global.js` 14.1 KB gzip (14,408 B; 0.28.0: 12,282 B), budget 13 → 15 KB.
+
 ## 0.28.0
 
 **Standalone lead form** (embed#53). Minor. Additive: a new script and a new folder; the chat widget, `tag.js`,
