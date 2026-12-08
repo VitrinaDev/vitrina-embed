@@ -96,9 +96,10 @@ describe('lead form: drawing', () => {
     expect(m.$('.note').textContent).toBe('Este formulario no está disponible en este momento.');
   });
 
-  it('renders a `steps` form on one screen until embed#55', async () => {
+  it('draws a `steps` form with every field, one screen at a time (embed#55)', async () => {
     const m = await mount(definition(allTypesContent({ mode: 'steps' })));
     expect(m.$$('form .f').length).toBe(12);
+    expect(m.$$('.step:not([hidden])').length).toBe(1);
   });
 });
 

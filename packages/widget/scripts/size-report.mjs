@@ -15,7 +15,7 @@ const budgets = {
   'boot.global.js': 2 * KB,
   'loader.global.js': 64 * KB,
   'tag.global.js': 66 * KB,
-  'lead-form.global.js': 13 * KB, // measured 12.0 KB (12,282 B) at 0.28.0
+  'lead-form.global.js': 15 * KB, // measured 14.1 KB (14,408 B) at 0.29.0 (0.28.0: 12,282 B)
 };
 let failed = false;
 for (const [file, budget] of Object.entries(budgets)) {
