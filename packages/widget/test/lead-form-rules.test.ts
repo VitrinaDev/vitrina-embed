@@ -145,7 +145,8 @@ describe('parsePublicLeadForm (the served JSON is untrusted)', () => {
     expect(parsed!.content.email).toBe('optional');
     expect(parsed!.content.mode).toBe('single');
     expect(parsed!.content.title).toBe('<b>Hola</b>'); // painted as text, never HTML
-    expect(parsed!.content.look?.custom_css).toBeNull(); // custom CSS is embed#56's
+    // embed#56 (0.31.0): the served CSS is read as given (the app sanitizes it; the shadow root confines it).
+    expect(parsed!.content.look?.custom_css).toBe('body{}');
     expect(parsed!.brand?.radius).toBeNull();
   });
 
