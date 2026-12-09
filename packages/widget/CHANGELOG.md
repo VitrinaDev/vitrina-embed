@@ -1,5 +1,24 @@
 # @vitrina/widget
 
+## 0.31.2
+
+**Lead form: the title's accent and the intro's markup, read as the landing template reads them** (vitrina-app#10810,
+embed#56). Patch. A form's `title` and `intro` showed their markup literally («Agenda tu \*limpieza\*») while the
+same form on a hosted landing draws the word as the accent. One form, two renderers: the rules are ported from
+vitrina-template (`src/lib/landing/text.ts`, `src/lib/sitio/markdown.ts`, main c4e6186) with its own test vectors
+(`test/lead-form-text.test.ts`), so the two cannot drift silently.
+
+- Title: ONE `*x*` or `**x**` span is an `<em>` in the accent colour, italic; a second pair or a lone `*` stays text.
+- Intro: `**bold**`, `*italic*` and `[label](url)`. Links only to `http:`, `https:`, `mailto:`, `#fragment` or a
+  same-origin `/path` (not `//host`, not `/\host`); anything else (`javascript:`, `tel:`, `data:`) is its label as
+  text. http(s) links open in a new tab with `rel="noopener noreferrer"`, as on the template. In the frame, `#…` and
+  `/…` links stay text (they would open on the API host).
+- Question labels, options and the consent stay plain text, as on the template.
+- Built from text nodes and elements the widget creates, never HTML from a string. The italic rule is the template's
+  without its lookbehind (Safari before 16.4 cannot parse one), with the same matches.
+- A form whose title and intro carry no markup draws byte for byte what 0.31.1 drew (the few style rules are added
+  only when there is markup).
+
 ## 0.31.1
 
 The first published 0.31 release. 0.31.0 was tagged but never reached npm: its tree carried a machine-local symlink at

@@ -289,6 +289,13 @@ page). Paste where the form goes:
   answers do not qualify), or its redirect. The host element also emits
   `vitrina-form:done` with `{ public_id, status, qualified, shown, redirect }`.
 
+### Text of the title and intro
+
+The form's title and intro read the same light markup as a Vitrina landing (0.31.2): in the title, one `*word*` is
+drawn as the accent; in the intro, `**bold**`, `*italic*` and `[label](https://…)` links (http, https, mailto, a
+`#fragment` or a `/path` on your own site). Anything else stays text, and question labels and the consent are always
+plain text.
+
 ### Look and custom CSS
 
 A single-screen form draws as a light card with full-width choice rows (0.31.0); steps mode keeps its own look. The

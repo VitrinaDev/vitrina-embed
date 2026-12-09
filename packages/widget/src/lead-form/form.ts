@@ -15,12 +15,13 @@
 // callback that throws — each ends in a message inside the form, never an
 // exception on the page.
 
+import { inlineChildren, titleChildren } from './text';
 import { validateHttpUrl } from '../theme';
 import { captureFormClick, leadFormAttribution } from './attribution';
 import { COPY } from './copy';
 import { consentField, emailField, h, nameField, phoneField, questionField, type FieldContext, type FieldView } from './fields';
 import { stepsLayout, type Arrangement } from './steps';
-import { BASE_CSS, CARD_CSS, customCssText, hostVarsCss, loadBrandFont, resolveLook } from './styles';
+import { BASE_CSS, CARD_CSS, TEXT_CSS, customCssText, hostVarsCss, loadBrandFont, resolveLook } from './styles';
 import { EMPTY_VALUES, checkLead, fieldOrder, renderableQuestions, type FieldErrors, type FieldKey, type LeadFormValues } from './validate';
 import {
   fetchLeadForm,
@@ -53,6 +54,8 @@ export interface MountLeadFormOptions {
   onDone?: (done: LeadFormDone) => void;
   /** How a redirect is followed (default `location.assign`). */
   navigate?: (url: string) => void;
+  /** Drawn inside Vitrina's frame page: an intro link to `#…` or `/…` stays text (it would open on the API host). */
+  inFrame?: boolean;
 }
 
 export interface LeadFormHandle {
@@ -399,9 +402,14 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
       void onSubmit();
     });
 
+    const title = content.title ? titleChildren(content.title) : [];
+    const intro = content.intro ? inlineChildren(content.intro, { inFrame: options.inFrame === true }) : [];
+    if ([...title, ...intro].some((n) => n.nodeType === 1) && !baseStyle.textContent?.includes(TEXT_CSS)) baseStyle.textContent += TEXT_CSS;
     card.replaceChildren(
-      ...(content.title ? [h('h2', { text: content.title })] : []),
-      ...(content.intro ? [h('p', { class: 'intro', text: content.intro })] : []),
+      // The template's text rules (0.31.2): the title's one `*accent*`, the
+      // intro's bold, italic and links. Text nodes only (lead-form/text.ts).
+      ...(title.length ? [h('h2', {}, ...title)] : []),
+      ...(intro.length ? [h('p', { class: 'intro' }, ...intro)] : []),
       form,
       live,
     );
