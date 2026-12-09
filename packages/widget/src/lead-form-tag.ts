@@ -74,8 +74,8 @@ function frameDefinition(formId: string): PublicLeadForm | null {
 function mountFrame(el: HTMLElement, formId: string, apiBaseUrl: string): LeadFormHandle {
   const definition = frameDefinition(formId);
   const handle = definition
-    ? mountLeadForm(el, { definition, apiBaseUrl, navigate: (url) => frameNavigate(url) })
-    : mountLeadForm(el, { formId, apiBaseUrl, navigate: (url) => frameNavigate(url) });
+    ? mountLeadForm(el, { definition, apiBaseUrl, inFrame: true, navigate: (url) => frameNavigate(url) })
+    : mountLeadForm(el, { formId, apiBaseUrl, inFrame: true, navigate: (url) => frameNavigate(url) });
   void handle.ready.then(() => {
     try {
       startFrameReporter(el);

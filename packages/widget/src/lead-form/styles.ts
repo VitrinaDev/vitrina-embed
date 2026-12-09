@@ -195,3 +195,12 @@ export const CARD_CSS = `
 @media (max-width:480px){.vf.card{padding:26px 18px 24px;border-radius:calc(var(--vf-radius) + 8px)}.card form{gap:24px}.card .f>legend{font-size:17px}}
 @media (prefers-reduced-motion:reduce){.card .box,.card .opt span,.card .opt span::before,.card .submit{transition:none}}
 `;
+
+/** The title's accent and the intro's bold, italic and links (0.31.2). Added
+ *  after the base only when the text carries that markup, so a form without
+ *  it draws byte for byte what it drew before. */
+export const TEXT_CSS = `.vf h2 em{font-style:italic;color:var(--vf-accent)}
+.intro strong{font-weight:700;color:var(--vf-text)}
+.intro em{font-style:italic}
+.intro a{color:var(--vf-accent);text-decoration:underline;text-underline-offset:2px}
+`;
