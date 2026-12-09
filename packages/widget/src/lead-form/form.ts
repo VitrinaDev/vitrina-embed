@@ -263,7 +263,8 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
     const layout = LAYOUTS[content.mode ?? 'single'] ?? single;
     // The single-screen default look (2026-12-09): the card stylesheet, in the
     // base style. Steps mode keeps its own markup and styles untouched.
-    if (layout === single) {
+    // A steps form with no question is drawn as a single screen (0.29.0), so it takes the card too.
+    if (layout === single || renderableQuestions(content).length === 0) {
       card.classList.add('card');
       baseStyle.textContent = BASE_CSS + CARD_CSS;
     }
