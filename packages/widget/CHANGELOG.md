@@ -1,5 +1,24 @@
 # @vitrina/widget
 
+## 0.31.0
+
+**Lead form: custom CSS** (embed#56, decision W7). Minor. A form without custom CSS draws byte for byte what 0.30.0
+drew (file snapshots of 0.30.0's markup, `test/__fixtures__/look-parity/`); the chat widget, `tag.js`, `boot.js`,
+`visor.js` and the iframe helper import no file that changed.
+
+- `content.look.custom_css` (sanitized by vitrina-app#10810) is drawn as the shadow root's last style, after the base
+  and the theme (`:host` custom properties), so it restyles the form; set as `textContent`, so a `</style>` in it is
+  text. Script, npm and frame mode alike (the frame page carries it in its JSON definition).
+- Isolation is the shadow root's: the CSS's selectors cannot match the host page, and the page's cannot match the
+  form. The app's sanitizer is not relied on for that.
+- **Protected layer**, after the custom CSS and only when there is some: the consent (notice or checkbox), the submit
+  button and the error alert stay visible (`visibility`, `opacity`, `clip-path`, `filter`, `transform` with
+  `!important`), and the honeypot stays off screen.
+- Look tokens (accent, radius, light/dark) were already applied since 0.28.0; unchanged.
+- Iframe helper: the `hello` to a frame that loaded before the helper goes to any origin (`'*'`) and again on the
+  iframe's `load`. In 0.30.0 a frame still on its initial about:blank got a targeted message that Chrome dropped
+  with a console warning on the host page. `hello` carries nothing; the frame answers it only from its parent.
+
 ## 0.30.0
 
 **Lead form: iframe helper and npm export** (embed#54, decision W2). Minor. A form with no frame attribute draws and

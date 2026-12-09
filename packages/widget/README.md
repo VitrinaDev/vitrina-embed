@@ -289,6 +289,16 @@ page). Paste where the form goes:
   answers do not qualify), or its redirect. The host element also emits
   `vitrina-form:done` with `{ public_id, status, qualified, shown, redirect }`.
 
+### Look and custom CSS
+
+The form takes the workspace brand, then the form's own look (`content.look`: accent colour, corner radius,
+light/dark). A form may also carry custom CSS (`content.look.custom_css`), written in Vitrina and sanitized there; it
+is drawn inside the form's shadow root after the base styles, so it restyles the form and nothing else on your page,
+and your page's CSS cannot restyle the form. Restyle through the custom properties on `:host` (`--vf-accent`,
+`--vf-radius`, `--vf-bg`, `--vf-text`, `--vf-muted`, `--vf-border`, `--vf-field`, `--vf-font`) or the form's classes
+(`.vf`, `.f`, `.box`, `.opt`, `.submit`, `.note`, `.done`). The consent, the submit button and the error message always
+stay visible.
+
 ### npm (`mountLeadForm`)
 
 The same component from the package's main entry, with types, for sites built

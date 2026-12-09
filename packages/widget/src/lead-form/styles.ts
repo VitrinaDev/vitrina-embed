@@ -119,3 +119,79 @@ select.box{cursor:pointer}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media (max-width:480px){.vf{padding:18px}}
 `;
+
+/**
+ * The form's custom CSS (embed#56, vitrina-app#10810), as the shadow root's
+ * LAST style: after the base and the theme, so it restyles the form. It
+ * arrives sanitized by the app (no at-rule but @media/@supports/@keyframes,
+ * no url(), no fixed/absolute position, nothing that hides an element); the
+ * shadow root is what keeps it in (its selectors cannot match the host page)
+ * and keeps the host page's CSS out. Set as `textContent`, so a `</style>` in
+ * it is text, never markup.
+ *
+ * PROTECTED, after it and only when there is custom CSS (a form without
+ * custom CSS draws exactly what 0.30.0 drew): the consent (notice or
+ * checkbox), the submit button and the error alert stay visible whatever the
+ * custom CSS says, and the honeypot stays off screen.
+ */
+export const PROTECTED_CSS = `
+.f.consent,.f.consent label,.f.consent label>*,form>.note,.submit,.alert{visibility:visible!important;opacity:1!important;clip-path:none!important;filter:none!important;transform:none!important}
+.hp{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;overflow:hidden!important}
+`;
+
+/** The text of the custom style element: empty without custom CSS. */
+export function customCssText(css: string | null | undefined): string {
+  const trimmed = typeof css === 'string' ? css.trim() : '';
+  return trimmed ? `${trimmed}\n${PROTECTED_CSS}` : '';
+}
+
+/**
+ * The DEFAULT look of a single-screen form (José, 2026-12-09: «que por
+ * defecto los formularios de una pantalla se vean como el de auva»): a light
+ * card with a large radius and generous padding, semibold question labels
+ * with air above them, every choice its own full-width row (52 px, 1 px edge,
+ * a radio circle or a check square at the left), text fields of the same
+ * height and edge, a full-width primary button. Every colour comes from the
+ * theme tokens (accent, text, surface, field) or is mixed from them; nothing
+ * of the reference's own palette or fonts. Added to the base style only in
+ * single-screen mode, under `.card`: steps mode draws exactly what it drew.
+ * The form's look controls and custom CSS come after it and win.
+ */
+export const CARD_CSS = `
+.vf.card{--vf-edge:color-mix(in srgb,var(--vf-text) 40%,var(--vf-field));--vf-tint:color-mix(in srgb,var(--vf-accent) 9%,var(--vf-field));--vf-r:calc(var(--vf-radius) + 3px);border:1px solid color-mix(in srgb,var(--vf-border) 70%,transparent);border-radius:calc(var(--vf-radius) + 10px);padding:36px 36px 32px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 10px 28px rgba(16,24,40,.07)}
+.card h2{font-size:24px;line-height:1.25;margin:0 0 8px}
+.card .intro{font-size:16px;line-height:1.5;margin:0 0 26px!important}
+.card form{gap:28px}
+.card .f>label{font-size:16px;font-weight:600;margin:0 0 8px}
+.card .f>legend{font-size:18px;font-weight:600;line-height:1.3;margin:0 0 12px}
+.card .f small{font-size:14px}
+.card .box{min-height:54px;padding:14px 16px;border-color:var(--vf-edge);border-radius:var(--vf-r);font-size:17px;transition:border-color .15s,box-shadow .15s}
+.card textarea.box{min-height:120px;line-height:1.45}
+.card .box:focus{border-color:var(--vf-accent);box-shadow:0 0 0 1px var(--vf-accent),0 0 0 4px color-mix(in srgb,var(--vf-accent) 22%,transparent)}
+.card .tel>span{padding:0 14px;border-color:var(--vf-edge);border-radius:var(--vf-r) 0 0 var(--vf-r);font-size:17px}
+.card .tel .box{border-radius:0 var(--vf-r) var(--vf-r) 0}
+.card .tel.intl .box{border-radius:var(--vf-r)}
+.card .opts{display:grid;gap:8px}
+.card .opt{display:flex}
+.card .opt span{flex:1 1 auto;gap:14px;min-height:52px;padding:12px 16px;border-color:var(--vf-edge);border-radius:var(--vf-r);font-size:17px;line-height:1.35;transition:border-color .15s,background-color .15s,box-shadow .15s}
+.card .opt span::before{content:"";flex:none;width:22px;height:22px;border:1.5px solid var(--vf-edge);border-radius:50%;background:var(--vf-field);transition:border-color .15s,background-color .15s,box-shadow .15s}
+.card .opt input[type=checkbox]+span::before{border-radius:6px}
+.card .opt span:hover{border-color:var(--vf-accent)}
+.card .opt input:checked+span{background:var(--vf-tint);border-color:var(--vf-accent);box-shadow:inset 0 0 0 1px var(--vf-accent);color:var(--vf-text);font-weight:500}
+.card .opt input:checked+span::before{border-color:var(--vf-accent);background:var(--vf-accent);box-shadow:inset 0 0 0 5px var(--vf-field)}
+.card .opt input[type=checkbox]:checked+span::before{box-shadow:inset 0 0 0 4px var(--vf-field)}
+.card .bad .box,.card .bad .opt span,.card .bad .tel>span{border-color:var(--vf-error);box-shadow:inset 0 0 0 1px var(--vf-error)}
+.card .err{display:flex;gap:8px;align-items:flex-start;font-size:15px;line-height:1.4;margin:8px 0 0!important}
+.card .err::before{content:"!";flex:none;display:grid;place-items:center;width:18px;height:18px;margin-top:1px;border-radius:50%;background:var(--vf-error);color:var(--vf-field);font-size:12px;font-weight:700;line-height:1}
+.card .hint,.card .help{font-size:14px;line-height:1.45}
+.card .consent label{gap:12px;font-size:15px;line-height:1.45}
+.card .consent input{width:22px;height:22px}
+.card .note{font-size:14px;line-height:1.5}
+.card .submit{min-height:56px;padding:16px 20px;border-radius:var(--vf-r);font-size:17px;font-weight:600;transition:filter .15s}
+.card .submit:hover:not([disabled]){filter:brightness(1.06)}
+.card .alert{border-radius:var(--vf-r);padding:14px 16px}
+.card .done{padding:14px 0;text-align:center}
+.card .done p{font-size:20px;line-height:1.4;font-weight:500}
+@media (max-width:480px){.vf.card{padding:26px 18px 24px;border-radius:calc(var(--vf-radius) + 8px)}.card form{gap:24px}.card .f>legend{font-size:17px}}
+@media (prefers-reduced-motion:reduce){.card .box,.card .opt span,.card .opt span::before,.card .submit{transition:none}}
+`;

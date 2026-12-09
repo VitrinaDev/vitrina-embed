@@ -159,6 +159,8 @@ const MAX_QUESTIONS = 8;
 const MAX_OPTIONS = 30;
 
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+/** The longest custom CSS drawn (the app stores at most 20 000 characters). */
+export const CUSTOM_CSS_MAX = 20_000;
 const optStr = (v: unknown, max: number): string | null => str(v, max) || null;
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const scheme = (v: unknown): 'light' | 'dark' | null => (v === 'light' || v === 'dark' ? v : null);
@@ -223,7 +225,14 @@ export function parsePublicLeadForm(raw: unknown): PublicLeadForm | null {
       not_qualified_message: optStr(c.not_qualified_message, 1000),
       redirect_url: optStr(c.redirect_url, 2000),
       look: look
-        ? { accent: optStr(look.accent, 64), radius: num(look.radius), scheme: scheme(look.scheme), custom_css: null }
+        ? {
+            accent: optStr(look.accent, 64),
+            radius: num(look.radius),
+            scheme: scheme(look.scheme),
+            // Sanitized by the app (vitrina-app#10810) and drawn inside the shadow
+            // root only (embed#56); a blank value is none.
+            custom_css: typeof look.custom_css === 'string' && look.custom_css.trim() ? look.custom_css.slice(0, CUSTOM_CSS_MAX) : null,
+          }
         : null,
     },
     brand: brand

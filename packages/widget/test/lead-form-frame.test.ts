@@ -98,7 +98,11 @@ describe('lead-form-frame helper: attribution into the frame URL', () => {
     const { iframe, win } = frame(FRAME);
     await boot();
     expect(iframe.getAttribute('src')).toBe(FRAME);
-    expect(win.postMessage).toHaveBeenCalledWith({ source: 'vitrina-form', type: 'hello' }, API);
+    // To any origin: the frame may still be on about:blank (a targeted message would warn on the host page).
+    expect(win.postMessage).toHaveBeenCalledWith({ source: 'vitrina-form', type: 'hello' }, '*');
+    win.postMessage.mockClear();
+    iframe.dispatchEvent(new Event('load'));
+    expect(win.postMessage).toHaveBeenCalledWith({ source: 'vitrina-form', type: 'hello' }, '*');
   });
 
   it('never overrides a value already on the frame URL', async () => {

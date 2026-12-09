@@ -20,7 +20,7 @@ import { captureFormClick, leadFormAttribution } from './attribution';
 import { COPY } from './copy';
 import { consentField, emailField, h, nameField, phoneField, questionField, type FieldContext, type FieldView } from './fields';
 import { stepsLayout, type Arrangement } from './steps';
-import { BASE_CSS, hostVarsCss, loadBrandFont, resolveLook } from './styles';
+import { BASE_CSS, CARD_CSS, customCssText, hostVarsCss, loadBrandFont, resolveLook } from './styles';
 import { EMPTY_VALUES, checkLead, fieldOrder, renderableQuestions, type FieldErrors, type FieldKey, type LeadFormValues } from './validate';
 import {
   fetchLeadForm,
@@ -180,7 +180,8 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
   const customStyle = h('style', { 'data-vf-custom': true });
   const card = h('div', { class: 'vf' });
   const live = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite' });
-  root.append(h('style', { text: BASE_CSS }), themeStyle, customStyle, card);
+  const baseStyle = h('style', { text: BASE_CSS });
+  root.append(baseStyle, themeStyle, customStyle, card);
   themeStyle.textContent = hostVarsCss(resolveLook(null, null));
   let destroyed = false;
   let arrangement: Arrangement | null = null;
@@ -199,6 +200,9 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
     const publicId = def.public_id || options.formId || '';
     const look = resolveLook(def.brand, content.look);
     themeStyle.textContent = hostVarsCss(look);
+    // Custom CSS (embed#56): left empty when the form has none, as in 0.30.0.
+    const custom = customCssText(content.look?.custom_css);
+    if (custom) customStyle.textContent = custom;
     loadBrandFont(def.brand);
     captureFormClick(window);
 
@@ -257,6 +261,13 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
     };
     views = buildViews(ctx, content);
     const layout = LAYOUTS[content.mode ?? 'single'] ?? single;
+    // The single-screen default look (2026-12-09): the card stylesheet, in the
+    // base style. Steps mode keeps its own markup and styles untouched.
+    // A steps form with no question is drawn as a single screen (0.29.0), so it takes the card too.
+    if (layout === single || renderableQuestions(content).length === 0) {
+      card.classList.add('card');
+      baseStyle.textContent = BASE_CSS + CARD_CSS;
+    }
     // The first screen of a restored draft: its saved one, or the first question left unanswered before it.
     let start = draft?.step ?? 0;
     const draftCheck = checkLead(content, values);

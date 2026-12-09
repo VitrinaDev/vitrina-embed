@@ -171,12 +171,20 @@ export function scan(root: ParentNode = document): number {
       if (next) {
         iframe.setAttribute('src', next);
       } else {
-        // Already loaded before this script ran: ask for its height again.
-        try {
-          iframe.contentWindow?.postMessage({ source: FRAME_MESSAGE_SOURCE, type: 'hello' }, origin);
-        } catch {
-          /* not loaded yet: its first height comes on its own */
-        }
+        // Loaded before this script ran: ask for its height again. Addressed
+        // to any origin (`'*'`): the frame may still be on its initial
+        // about:blank, and a targeted message to it is dropped with a console
+        // warning on the host page (0.30.0). `hello` carries nothing, and the
+        // frame answers it only when it comes from its parent window.
+        const hello = (): void => {
+          try {
+            iframe.contentWindow?.postMessage({ source: FRAME_MESSAGE_SOURCE, type: 'hello' }, '*');
+          } catch {
+            /* no window yet: its first height comes on its own */
+          }
+        };
+        hello();
+        iframe.addEventListener('load', hello, { once: true });
       }
     }
   } catch {
