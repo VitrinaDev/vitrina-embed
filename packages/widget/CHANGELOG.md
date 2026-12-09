@@ -15,6 +15,9 @@ drew (file snapshots of 0.30.0's markup, `test/__fixtures__/look-parity/`); the 
   button and the error alert stay visible (`visibility`, `opacity`, `clip-path`, `filter`, `transform` with
   `!important`), and the honeypot stays off screen.
 - Look tokens (accent, radius, light/dark) were already applied since 0.28.0; unchanged.
+- Iframe helper: the `hello` to a frame that loaded before the helper goes to any origin (`'*'`) and again on the
+  iframe's `load`. In 0.30.0 a frame still on its initial about:blank got a targeted message that Chrome dropped
+  with a console warning on the host page. `hello` carries nothing; the frame answers it only from its parent.
 
 ## 0.30.0
 
