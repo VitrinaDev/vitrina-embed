@@ -5,6 +5,7 @@
 //   loader.global.js — the full widget, loaded lazily by boot (or directly)
 //   tag.global.js    — the combined tag (widget + Atribu tracker)
 //   lead-form.global.js — the standalone lead form (embed#53)
+//   lead-form-frame.global.js — the host page's iframe helper (embed#54)
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,9 @@ const budgets = {
   'boot.global.js': 2 * KB,
   'loader.global.js': 64 * KB,
   'tag.global.js': 66 * KB,
-  'lead-form.global.js': 15 * KB, // measured 14.1 KB (14,408 B) at 0.29.0 (0.28.0: 12,282 B)
+  // measured 14.9 KB (15,207 B) at 0.30.0 with the frame mode (0.29.0: 14,408 B; 0.28.0: 12,282 B)
+  'lead-form.global.js': 16 * KB,
+  'lead-form-frame.global.js': 2.5 * KB, // measured 2.0 KB (2,029 B) at 0.30.0
 };
 let failed = false;
 for (const [file, budget] of Object.entries(budgets)) {
