@@ -1,10 +1,24 @@
 # @vitrina/widget
 
-## 0.31.0
+## 0.31.1
 
-**Lead form: custom CSS** (embed#56, decision W7). Minor. A form without custom CSS draws byte for byte what 0.30.0
-drew (file snapshots of 0.30.0's markup, `test/__fixtures__/look-parity/`); the chat widget, `tag.js`, `boot.js`,
-`visor.js` and the iframe helper import no file that changed.
+The first published 0.31 release. 0.31.0 was tagged but never reached npm: its tree carried a machine-local symlink at
+`packages/widget/node_modules`, and the publish run's `pnpm install` failed on it. 0.31.1 removes the symlink and makes
+the root `.gitignore` ignore `node_modules` at every depth, whether a directory, a file or a symlink. The code is
+0.31.0's, below.
+
+## 0.31.0 (tagged, not published)
+
+**Lead form: the single-screen card look by default, and custom CSS** (embed#56, decision W7). Minor.
+
+- **Default look of a single-screen form** (and of a steps form with no question, which draws as one screen): a light
+  card with a large radius and generous padding; question labels at 16 to 18 px and weight 600; every choice a
+  full-width row, at least 52 px high, with a radio circle (a square for multiple choice) and an accent-tinted
+  selected state; fields 54 px high; an error line with an «!» mark; a full-width button. Colours come from the theme
+  tokens or are mixed from them. Steps mode draws byte for byte what 0.30.0 drew. A single-screen form draws 0.30.0's
+  markup plus the `card` class and the card stylesheet after the base styles (file snapshots of 0.30.0,
+  `test/__fixtures__/look-parity/`). The card uses no ids and no `!important` on colours, edges, backgrounds, corners
+  or shadows, so look tokens and custom CSS layer on top.
 
 - `content.look.custom_css` (sanitized by vitrina-app#10810) is drawn as the shadow root's last style, after the base
   and the theme (`:host` custom properties), so it restyles the form; set as `textContent`, so a `</style>` in it is

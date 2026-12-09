@@ -1,4 +1,8 @@
-node_modules/
+# No trailing slash: `node_modules/` matches only directories, so a symlinked
+# node_modules (a worktree borrowing another's install) was not ignored and
+# got committed (0.31.0). This form ignores the name at every depth, as a
+# directory, a file or a symlink.
+node_modules
 dist/
 *.log
 .DS_Store

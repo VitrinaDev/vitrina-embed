@@ -291,7 +291,8 @@ page). Paste where the form goes:
 
 ### Look and custom CSS
 
-The form takes the workspace brand, then the form's own look (`content.look`: accent colour, corner radius,
+A single-screen form draws as a light card with full-width choice rows (0.31.0); steps mode keeps its own look. The
+form takes the workspace brand, then the form's own look (`content.look`: accent colour, corner radius,
 light/dark). A form may also carry custom CSS (`content.look.custom_css`), written in Vitrina and sanitized there; it
 is drawn inside the form's shadow root after the base styles, so it restyles the form and nothing else on your page,
 and your page's CSS cannot restyle the form. Restyle through the custom properties on `:host` (`--vf-accent`,
