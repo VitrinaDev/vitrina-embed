@@ -16,8 +16,9 @@ const budgets = {
   'boot.global.js': 2 * KB,
   'loader.global.js': 64 * KB,
   'tag.global.js': 66 * KB,
-  // measured 14.9 KB (15,207 B) at 0.30.0 with the frame mode (0.29.0: 14,408 B; 0.28.0: 12,282 B)
-  'lead-form.global.js': 16 * KB,
+  // measured 16.6 KB (16,952 B at -9) at 0.31.2: the card look and custom CSS (0.31.1: 16,115 B) and the
+  // template's text markup (+837 B); 0.30.0: 15,207 B with the frame mode; 0.29.0: 14,408 B; 0.28.0: 12,282 B
+  'lead-form.global.js': 17 * KB,
   'lead-form-frame.global.js': 2.5 * KB, // measured 2.0 KB (2,029 B) at 0.30.0
 };
 let failed = false;
