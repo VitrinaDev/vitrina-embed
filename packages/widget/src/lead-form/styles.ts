@@ -119,3 +119,28 @@ select.box{cursor:pointer}
 .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media (max-width:480px){.vf{padding:18px}}
 `;
+
+/**
+ * The form's custom CSS (embed#56, vitrina-app#10810), as the shadow root's
+ * LAST style: after the base and the theme, so it restyles the form. It
+ * arrives sanitized by the app (no at-rule but @media/@supports/@keyframes,
+ * no url(), no fixed/absolute position, nothing that hides an element); the
+ * shadow root is what keeps it in (its selectors cannot match the host page)
+ * and keeps the host page's CSS out. Set as `textContent`, so a `</style>` in
+ * it is text, never markup.
+ *
+ * PROTECTED, after it and only when there is custom CSS (a form without
+ * custom CSS draws exactly what 0.30.0 drew): the consent (notice or
+ * checkbox), the submit button and the error alert stay visible whatever the
+ * custom CSS says, and the honeypot stays off screen.
+ */
+export const PROTECTED_CSS = `
+.f.consent,.f.consent label,.f.consent label>*,form>.note,.submit,.alert{visibility:visible!important;opacity:1!important;clip-path:none!important;filter:none!important;transform:none!important}
+.hp{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;overflow:hidden!important}
+`;
+
+/** The text of the custom style element: empty without custom CSS. */
+export function customCssText(css: string | null | undefined): string {
+  const trimmed = typeof css === 'string' ? css.trim() : '';
+  return trimmed ? `${trimmed}\n${PROTECTED_CSS}` : '';
+}

@@ -20,7 +20,7 @@ import { captureFormClick, leadFormAttribution } from './attribution';
 import { COPY } from './copy';
 import { consentField, emailField, h, nameField, phoneField, questionField, type FieldContext, type FieldView } from './fields';
 import { stepsLayout, type Arrangement } from './steps';
-import { BASE_CSS, hostVarsCss, loadBrandFont, resolveLook } from './styles';
+import { BASE_CSS, customCssText, hostVarsCss, loadBrandFont, resolveLook } from './styles';
 import { EMPTY_VALUES, checkLead, fieldOrder, renderableQuestions, type FieldErrors, type FieldKey, type LeadFormValues } from './validate';
 import {
   fetchLeadForm,
@@ -199,6 +199,9 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
     const publicId = def.public_id || options.formId || '';
     const look = resolveLook(def.brand, content.look);
     themeStyle.textContent = hostVarsCss(look);
+    // Custom CSS (embed#56): left empty when the form has none, as in 0.30.0.
+    const custom = customCssText(content.look?.custom_css);
+    if (custom) customStyle.textContent = custom;
     loadBrandFont(def.brand);
     captureFormClick(window);
 
