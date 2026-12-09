@@ -20,7 +20,7 @@ import { captureFormClick, leadFormAttribution } from './attribution';
 import { COPY } from './copy';
 import { consentField, emailField, h, nameField, phoneField, questionField, type FieldContext, type FieldView } from './fields';
 import { stepsLayout, type Arrangement } from './steps';
-import { BASE_CSS, customCssText, hostVarsCss, loadBrandFont, resolveLook } from './styles';
+import { BASE_CSS, CARD_CSS, customCssText, hostVarsCss, loadBrandFont, resolveLook } from './styles';
 import { EMPTY_VALUES, checkLead, fieldOrder, renderableQuestions, type FieldErrors, type FieldKey, type LeadFormValues } from './validate';
 import {
   fetchLeadForm,
@@ -180,7 +180,8 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
   const customStyle = h('style', { 'data-vf-custom': true });
   const card = h('div', { class: 'vf' });
   const live = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite' });
-  root.append(h('style', { text: BASE_CSS }), themeStyle, customStyle, card);
+  const baseStyle = h('style', { text: BASE_CSS });
+  root.append(baseStyle, themeStyle, customStyle, card);
   themeStyle.textContent = hostVarsCss(resolveLook(null, null));
   let destroyed = false;
   let arrangement: Arrangement | null = null;
@@ -260,6 +261,12 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
     };
     views = buildViews(ctx, content);
     const layout = LAYOUTS[content.mode ?? 'single'] ?? single;
+    // The single-screen default look (2026-12-09): the card stylesheet, in the
+    // base style. Steps mode keeps its own markup and styles untouched.
+    if (layout === single) {
+      card.classList.add('card');
+      baseStyle.textContent = BASE_CSS + CARD_CSS;
+    }
     // The first screen of a restored draft: its saved one, or the first question left unanswered before it.
     let start = draft?.step ?? 0;
     const draftCheck = checkLead(content, values);
