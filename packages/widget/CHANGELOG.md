@@ -1,5 +1,31 @@
 # @vitrina/widget
 
+## 0.30.0
+
+**Lead form: iframe helper and npm export** (embed#54, decision W2). Minor. A form with no frame attribute draws and
+sends exactly what 0.29.0 does. The chat widget, `tag.js`, `boot.js` and `visor.js` import no file that changed.
+
+- **npm**: `mountLeadForm` and the lead form types (`MountLeadFormOptions`, `LeadFormHandle`, `LeadFormDone`,
+  `PublicLeadForm`, …) are exported from the package's main entry: `import { mountLeadForm } from '@vitrina/widget'`.
+- **`lead-form-frame.global.js`** (export `./lead-form-frame`, served by vitrina-app at `/lead-form-frame.js`): the
+  helper line next to the form's iframe. For every iframe pointing at `<its own origin>/forms/fm_…/frame` it appends
+  the host page's `utm_*`, `fbclid`, `gclid` (live URL, else the tab's remembered click) and the Atribu visitor id as
+  `vt_aid` (src rewritten once, only when there is something to add; a value already on the URL wins), sets the
+  iframe's height from the frame's height messages, and follows the form's redirect on the top page (http/https).
+  Messages are accepted only from the script's origin and from a managed iframe's window. `VitrinaLeadFormFrame.scan()`
+  takes iframes added later.
+- **Frame mode** in `lead-form.global.js`: an element with `data-vitrina-frame` (the frame page vitrina-app serves at
+  `/forms/{public_id}/frame`) is drawn from the page's `<script type="application/json" id="vitrina-form-definition">`
+  without a fetch, posts `{ source: 'vitrina-form', type: 'height', height }` to its parent on the first draw and on
+  every layout change (shadow-root mutations, resize, web fonts; never the same height twice), answers the helper's
+  `hello`, and hands a redirect to the parent instead of navigating the frame. The frame URL's `utm_*`, `fbclid`,
+  `gclid` and `vt_aid` reach the submission through the existing `fromUrl` reading.
+- Tests: happy-dom suites for the helper (params, resize, origin/window checks, redirect) and the frame mode (height on
+  draw and on change, hello, redirect, attribution on the body); `disableIframePageLoading` in the test config so no
+  suite loads a frame.
+- Bundles: `lead-form.global.js` 14.9 KB gzip (15,207 B; 0.29.0: 14,408 B), budget 15 → 16 KB;
+  `lead-form-frame.global.js` 2.0 KB gzip (2,029 B), budget 2.5 KB.
+
 ## 0.29.0
 
 **Lead form: step-by-step mode** (embed#55, decision W4). Minor. Opt-in per form: `content.mode: 'steps'`; a form

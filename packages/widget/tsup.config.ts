@@ -91,6 +91,25 @@ export default defineConfig([
     },
   },
   {
+    // 7. Lead form iframe helper -> dist/lead-form-frame.global.js (package.json
+    //    exports "./lead-form-frame", embed#54): the line a host page adds next
+    //    to the form's iframe; passes attribution into the frame URL and sizes
+    //    the iframe. Served by the API at /lead-form-frame.js (app#10809).
+    entry: { 'lead-form-frame': 'src/lead-form-frame.ts' },
+    format: ['iife'],
+    platform: 'browser',
+    target: 'es2019',
+    dts: false,
+    minify: true,
+    sourcemap: false,
+    clean: false,
+    globalName: 'VitrinaLeadFormFrame',
+    outDir: 'dist',
+    outExtension() {
+      return { js: '.global.js' };
+    },
+  },
+  {
     // 4. Lazy boot stub -> dist/boot.global.js (package.json exports "./boot",
     //    embed#25): queues API calls and injects widget.js on first
     //    interaction, idle + 4 s, or the auto-open timer. Imports nothing.

@@ -10,8 +10,18 @@
 // Elements added later: `VitrinaLeadForm.scan()`. Mounting the same element
 // twice is a no-op, and so is a second copy of the script. Never throws into
 // the host page.
+//
+// FRAME MODE (embed#54): on the frame page vitrina-app serves at
+// `/forms/{public_id}/frame` (app#10809) the element also carries
+// `data-vitrina-frame`, and the published form sits in the page as
+// `<script type="application/json" id="vitrina-form-definition">`. That
+// element is drawn from the definition (no fetch: the frame is the API's own
+// origin), reports its height to the parent page and hands a redirect to the
+// parent (`lead-form/frame.ts`).
 
 import { mountLeadForm, type LeadFormHandle } from './lead-form';
+import { frameNavigate, startFrameReporter } from './lead-form/frame';
+import { parsePublicLeadForm, type PublicLeadForm } from './lead-form/wire';
 import { validateHttpUrl } from './theme';
 
 export { mountLeadForm };
@@ -49,6 +59,33 @@ function apiBase(override: string | null | undefined): string | null {
   }
 }
 
+/** The frame page's served definition, or null (absent, unparseable, another form's). */
+function frameDefinition(formId: string): PublicLeadForm | null {
+  try {
+    const raw = document.getElementById('vitrina-form-definition')?.textContent;
+    if (!raw) return null;
+    const def = parsePublicLeadForm(JSON.parse(raw));
+    return def && def.public_id === formId ? def : null;
+  } catch {
+    return null;
+  }
+}
+
+function mountFrame(el: HTMLElement, formId: string, apiBaseUrl: string): LeadFormHandle {
+  const definition = frameDefinition(formId);
+  const handle = definition
+    ? mountLeadForm(el, { definition, apiBaseUrl, navigate: (url) => frameNavigate(url) })
+    : mountLeadForm(el, { formId, apiBaseUrl, navigate: (url) => frameNavigate(url) });
+  void handle.ready.then(() => {
+    try {
+      startFrameReporter(el);
+    } catch {
+      /* the form still works; the iframe keeps its own height */
+    }
+  });
+  return handle;
+}
+
 /** Mount every not-yet-mounted `[data-vitrina-form]` under `root`. Returns how many were mounted. */
 export function scan(root: ParentNode = document): number {
   let n = 0;
@@ -59,7 +96,10 @@ export function scan(root: ParentNode = document): number {
       const formId = (el.getAttribute('data-vitrina-form') ?? '').trim();
       const apiBaseUrl = apiBase(el.getAttribute('data-api'));
       if (!FORM_ID.test(formId) || !apiBaseUrl) continue;
-      mounted.set(el, mountLeadForm(el, { formId, apiBaseUrl }));
+      mounted.set(
+        el,
+        el.hasAttribute('data-vitrina-frame') ? mountFrame(el, formId, apiBaseUrl) : mountLeadForm(el, { formId, apiBaseUrl }),
+      );
       n += 1;
     }
   } catch {

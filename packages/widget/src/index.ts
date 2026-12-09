@@ -85,6 +85,33 @@ export type {
   WidgetHomePrompt,
 } from './types';
 
+// The standalone lead form for bundler users (embed#54, decision W2): the same
+// component the one-line script (`/lead-form.js`) and the iframe draw.
+//
+//   import { mountLeadForm } from '@vitrina/widget';
+//   const el = document.getElementById('formulario');
+//   if (el) mountLeadForm(el, { formId: 'fm_XXXXXXXXXXXX', apiBaseUrl: 'https://api.vitrinadev.com/api/v1' });
+//
+// The page must be served from one of the form's allowed domains. Importing it
+// pulls in only `src/lead-form/` and its small helpers, never the chat.
+export { mountLeadForm } from './lead-form';
+export type {
+  LeadFormAnswers,
+  LeadFormBrand,
+  LeadFormContent,
+  LeadFormDone,
+  LeadFormHandle,
+  LeadFormLook,
+  LeadFormQuestion,
+  LeadFormQuestionType,
+  LeadFormSubmission,
+  LeadFormSubmitAnswer,
+  LeadFormSubmitResult,
+  LeadFormTouch,
+  MountLeadFormOptions,
+  PublicLeadForm,
+} from './lead-form';
+
 /**
  * Who the visitor is, as a form told us. Rides with the message the form
  * composed — the webchat ingress puts it on the lead, which is the whole point

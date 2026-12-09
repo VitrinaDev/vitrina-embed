@@ -289,9 +289,57 @@ page). Paste where the form goes:
   answers do not qualify), or its redirect. The host element also emits
   `vitrina-form:done` with `{ public_id, status, qualified, shown, redirect }`.
 
-Programmatic: `mountLeadForm(el, { formId, apiBaseUrl, onDone })`, or
-`{ definition, submit }` for a host that already holds the served form and
-submits through its own server. Wire types: `src/lead-form/wire.ts`.
+### npm (`mountLeadForm`)
+
+The same component from the package's main entry, with types, for sites built
+with a bundler:
+
+```ts
+import { mountLeadForm } from '@vitrina/widget';
+
+// <div id="formulario"></div> where the form goes
+const el = document.getElementById('formulario');
+if (el) {
+  mountLeadForm(el, {
+    formId: 'fm_XXXXXXXXXXXX',
+    apiBaseUrl: 'https://api.vitrinadev.com/api/v1',
+  });
+}
+```
+
+Options: `{ formId, apiBaseUrl, onDone, navigate }`, or `{ definition, submit }`
+for a host that already holds the served form and submits through its own
+server. It returns `{ ready, destroy() }`. The page must be served from one of
+the form's allowed domains, as with the script. Importing it pulls in only the
+lead form, never the chat. Wire types: `src/lead-form/wire.ts`.
+
+### Iframe (`lead-form-frame.js`)
+
+For site builders that only accept embedded content. The form is a page of the
+API (`/forms/{id}/frame`, served by vitrina-app) that only the form's allowed
+domains can frame (`Content-Security-Policy: frame-ancestors`); the helper line
+runs on your page:
+
+```html
+<iframe src="https://api.vitrinadev.com/forms/fm_XXXXXXXXXXXX/frame" title="Formulario" style="width:100%;border:0;height:640px" loading="lazy"></iframe>
+<script src="https://api.vitrinadev.com/lead-form-frame.js" async></script>
+```
+
+- **Attribution**: the frame is another origin and cannot see your page's URL.
+  The helper reads the UTMs, `fbclid`/`gclid` (the live URL, else the click
+  remembered for the tab) and the Atribu visitor id on your page and appends
+  them to the frame URL as `utm_*`, `fbclid`, `gclid`, `vt_aid`; the form inside
+  sends them with the submission. The src is rewritten once, and only when there
+  is something to add. A value already on the pasted URL wins.
+- **Size**: the frame posts its height on every layout change
+  (`{ source: 'vitrina-form', type: 'height', height }`) and the helper sets the
+  iframe's height. Messages count only from the API's origin and from an iframe
+  the helper manages. The `height` in the pasted style is the size before the
+  helper runs (and the size without it).
+- **Redirect**: a form with a redirect after sending opens it on your page (the
+  frame asks the helper; http/https only). Without the helper the thank-you
+  message stays in the frame.
+- Iframes added later: `VitrinaLeadFormFrame.scan()`.
 
 ### Step-by-step mode
 

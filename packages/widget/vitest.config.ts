@@ -13,6 +13,10 @@ export default defineConfig({
       happyDOM: {
         settings: {
           disableCSSFileLoading: true,
+          // Same rule for iframes (embed#54): the iframe helper's suite puts
+          // frames pointing at the API on the page; their src is asserted,
+          // never loaded.
+          disableIframePageLoading: true,
         },
       },
     },
