@@ -264,7 +264,7 @@ function pickQuestion(ctx: FieldContext, q: LeadFormQuestion): FieldView {
   const extra: string[] = [];
   if (q.help) extra.push(`${id}-help`);
   if (multiple) extra.push(`${id}-hint`);
-  const legend = h('legend', {}, q.label, q.required && h('span', { class: 'req', 'aria-hidden': 'true', text: ' *' }), !q.required && h('small', { text: COPY.optional }));
+  const legend = h('legend', {}, q.label, !q.required && h('small', { text: COPY.optional }));
   const root = h(
     'fieldset',
     { class: 'f', 'data-field': key, id, role: multiple ? 'group' : 'radiogroup', 'aria-required': q.required && !multiple ? 'true' : null },

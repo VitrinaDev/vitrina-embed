@@ -81,18 +81,18 @@ select.box{cursor:pointer}
 .tel.intl>span{display:none}
 .tel.intl .box{border-radius:var(--vf-radius)}
 .opts{display:flex;flex-wrap:wrap;gap:8px}
-.req{color:var(--vf-error)}
 .opt{position:relative;display:inline-flex}
 .opt input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
 .opt span{display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border:1px solid var(--vf-border);border-radius:var(--vf-radius);background:var(--vf-field);cursor:pointer;font-size:15px;line-height:1.25}
-@media (min-width:640px){.vf:not(.card) .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(120px,calc((100% - 24px)/4)),1fr))}.vf:not(.card) .opt{display:flex}.vf:not(.card) .opt span{flex:1}}
+@media (min-width:640px){.vf:not(.card) .opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.vf:not(.card) .opt{display:flex}.vf:not(.card) .opt span{flex:1;min-width:0}
+.vf:not(.card) .opts:has(.opt:nth-child(1):last-child){grid-template-columns:1fr}.vf:not(.card) .opts:has(.opt:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.vf:not(.card) .opts:has(.opt:nth-child(3):last-child),.vf:not(.card) .opts:has(.opt:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}.vf:not(.card) .opts:has(.opt:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr))}}
 .opt input:checked+span{background:var(--vf-accent);border-color:var(--vf-accent);color:var(--vf-ink)}
 .opt input:focus-visible+span,.box:focus-visible,.submit:focus-visible,.consent input:focus-visible{outline:2px solid var(--vf-accent);outline-offset:2px}
 .box:focus{border-color:var(--vf-accent);outline:none}
 .bad .box,.bad .opt span,.bad .tel>span{border-color:var(--vf-error)}
 .err{color:var(--vf-error);font-size:14px;margin:6px 0 0!important}
 .consent label{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--vf-text);cursor:pointer}
-.consent a{color:var(--vf-accent);text-decoration:underline;text-underline-offset:2px}
+.consent a,.consent a:visited{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .consent input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--vf-accent)}
 .note{font-size:13px;color:var(--vf-muted);white-space:pre-line}
 .submit{display:block;width:100%;min-height:48px;padding:13px 18px;border:0;border-radius:var(--vf-radius);background:var(--vf-accent);color:var(--vf-ink);font-weight:700;cursor:pointer}

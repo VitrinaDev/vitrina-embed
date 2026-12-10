@@ -7,13 +7,15 @@ Patch.
 
 - Consent: the consent line reads the same markup as the intro (`[label](url)`, `**bold**`, `*italic*`), so
   «Acepto la [política de privacidad](…)» can link to the policy. http(s) links open in a new tab with
-  `rel="noopener noreferrer"`; in the frame, `#…` and `/…` links stay text. A consent without markup draws as before.
+  `rel="noopener noreferrer"`; in the frame, `#…` and `/…` links stay text. A link takes the consent text's colour
+  with an underline (visited too), in every look. A consent without markup draws as before.
 - Required choice questions: a required single choice or yes/no group is a `radiogroup` with `aria-required` and
   required radios; a required multiple choice group gets `aria-required` on each box (never `required`, which would
-  demand every box). The legend carries a `*` mark (hidden from screen readers, which hear the required state), and the
-  error stays tied to the group with `aria-describedby`. Optional questions and text controls are unchanged.
-- Chips: in the default look, the options of a choice question fill the row evenly from 640 px (grid, equal widths, at
-  most 4 per row) instead of wrapping ragged. The `.card` look is unchanged.
+  demand every box). No visible mark: required is the default and an optional question keeps its «(opcional)» in the
+  legend. The error stays tied to the group with `aria-describedby`.
+- Chips: in the default look (not the `.card` look), from 640 px the options of a choice question sit in equal
+  columns by count: 1 → 1, 2 → 2, 3 → 3, 4 → 4, 5 or 6 → 3, 7 or more → 4 (CSS `:has()`; a browser without it draws 4
+  equal columns). A long label wraps inside its chip.
 
 ## 0.31.2
 

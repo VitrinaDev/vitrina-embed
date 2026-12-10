@@ -35,13 +35,13 @@ describe('consent text markup', () => {
 });
 
 describe('required choice questions are announced', () => {
-  it('radio groups: radiogroup + aria-required, required radios, mark in the legend; the error is tied to the group', async () => {
+  it('radio groups: radiogroup + aria-required, required radios, no visible mark (required is the default); the error is tied to the group', async () => {
     const m = await mount();
     for (const key of ['q:q_single', 'q:q_yes']) {
       const g = m.$(`fieldset[data-field="${key}"]`);
       expect(g.getAttribute('role')).toBe('radiogroup');
       expect(g.getAttribute('aria-required')).toBe('true');
-      expect(g.querySelector('legend .req')!.getAttribute('aria-hidden')).toBe('true');
+      expect(g.querySelector('legend small')).toBeNull();
       for (const r of g.querySelectorAll('input')) expect((r as HTMLInputElement).required).toBe(true);
     }
     m.$<HTMLButtonElement>('.submit').click();
@@ -61,7 +61,7 @@ describe('required choice questions are announced', () => {
       expect(c.getAttribute('aria-required')).toBe('true');
       expect((c as HTMLInputElement).required).toBe(false);
     }
-    expect(g.querySelector('legend .req')).not.toBeNull();
+    expect(g.querySelector('legend small')).toBeNull();
   });
 
   it('an optional choice question is not marked or required', async () => {
@@ -70,16 +70,21 @@ describe('required choice questions are announced', () => {
     })));
     const g = m.$('fieldset[data-field="q:q_s"]');
     expect(g.hasAttribute('aria-required')).toBe(false);
-    expect(g.querySelector('.req')).toBeNull();
+    expect(g.querySelector('legend small')!.textContent).toContain('opcional');
     expect(g.querySelector('input')!.hasAttribute('required')).toBe(false);
   });
 });
 
 describe('chips on wide screens', () => {
-  it('the default look fills the row evenly from 640px; the card look is untouched', () => {
-    const m = /@media \(min-width:640px\)\{([^@]*)\}\n/.exec(BASE_CSS)!;
-    expect(m[1]).toContain('.vf:not(.card) .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(120px,calc((100% - 24px)/4)),1fr))}');
-    expect(m[1]).not.toContain('.card .opts{');
+  const wide = /@media \(min-width:640px\)\{([\s\S]*?)\}\}\n/.exec(BASE_CSS)![1]! + '}';
+  it('default look only: 4 columns by default, then by option count; the card look is untouched', () => {
+    expect(wide).toContain('.vf:not(.card) .opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}');
+    const rule = (sel: string, cols: string): string => `.vf:not(.card) .opts:has(${sel}){grid-template-columns:${cols}}`;
+    expect(wide).toContain(rule('.opt:nth-child(1):last-child', '1fr'));
+    expect(wide).toContain(rule('.opt:nth-child(2):last-child', 'repeat(2,minmax(0,1fr))'));
+    expect(wide).toContain('.vf:not(.card) .opts:has(.opt:nth-child(3):last-child),.vf:not(.card) .opts:has(.opt:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}');
+    expect(wide).toContain(rule('.opt:nth-child(7)', 'repeat(4,minmax(0,1fr))'));
+    expect(wide).not.toContain('.card .opts{');
     expect(CARD_CSS).toContain('.card .opts{display:grid;gap:8px}');
   });
 });
