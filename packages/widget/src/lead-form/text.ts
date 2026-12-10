@@ -13,8 +13,9 @@
 // change on one side shows as a red on the other. Change both together.
 //
 // Where the template uses them on a form section: the title (`SectionHead`
-// → `Emphasis`) and the intro (`InlineText`). Question labels, options and
-// the consent text are plain text there, and so they are here.
+// → `Emphasis`) and the intro (`InlineText`). Question labels and options are
+// plain text there, and so they are here. The consent line reads the intro's
+// markup too (embed#64), so it can link to the privacy policy.
 //
 // Nothing here makes HTML from a string: the DOM is built from text nodes
 // and elements this file creates, so markup in the text stays text.

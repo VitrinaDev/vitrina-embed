@@ -1,5 +1,20 @@
 # @vitrina/widget
 
+## 0.31.3
+
+**Lead form: links in the consent text, required choice questions announced, even chips on wide screens** (embed#64).
+Patch.
+
+- Consent: the consent line reads the same markup as the intro (`[label](url)`, `**bold**`, `*italic*`), so
+  «Acepto la [política de privacidad](…)» can link to the policy. http(s) links open in a new tab with
+  `rel="noopener noreferrer"`; in the frame, `#…` and `/…` links stay text. A consent without markup draws as before.
+- Required choice questions: a required single choice or yes/no group is a `radiogroup` with `aria-required` and
+  required radios; a required multiple choice group gets `aria-required` on each box (never `required`, which would
+  demand every box). The legend carries a `*` mark (hidden from screen readers, which hear the required state), and the
+  error stays tied to the group with `aria-describedby`. Optional questions and text controls are unchanged.
+- Chips: in the default look, the options of a choice question fill the row evenly from 640 px (grid, equal widths, at
+  most 4 per row) instead of wrapping ragged. The `.card` look is unchanged.
+
 ## 0.31.2
 
 **Lead form: the title's accent and the intro's markup, read as the landing template reads them** (vitrina-app#10810,

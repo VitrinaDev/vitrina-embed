@@ -6,6 +6,7 @@
 // Every text from the form definition is painted with textContent, never HTML.
 
 import { COPY } from './copy';
+import { inlineChildren } from './text';
 import { formatPhoneInput, isIntlInput } from './phone';
 import type { FieldKey, LeadFormValues } from './validate';
 import type { LeadFormContent, LeadFormQuestion } from './wire';
@@ -158,7 +159,7 @@ export function emailField(ctx: FieldContext, mode: LeadFormContent['email']): F
   return { key: 'email', root, focusEl: input, setError };
 }
 
-export function consentField(ctx: FieldContext, text: string): FieldView {
+export function consentField(ctx: FieldContext, text: string, inFrame = false): FieldView {
   const id = domId(ctx, 'consent');
   const box = h('input', { id, type: 'checkbox', name: 'consent', required: true });
   box.checked = ctx.values.consent;
@@ -166,7 +167,7 @@ export function consentField(ctx: FieldContext, text: string): FieldView {
     ctx.values.consent = box.checked;
     ctx.changed();
   });
-  const root = h('div', { class: 'f consent', 'data-field': 'consent' }, h('label', { for: id }, box, h('span', { text })));
+  const root = h('div', { class: 'f consent', 'data-field': 'consent' }, h('label', { for: id }, box, h('span', {}, ...inlineChildren(text, { inFrame }))));
   const { errEl, setError } = errorWiring(id, root, [box], box);
   root.append(errEl);
   return { key: 'consent', root, focusEl: box, setError };
@@ -242,7 +243,15 @@ function pickQuestion(ctx: FieldContext, q: LeadFormQuestion): FieldView {
   const now = current(ctx, q);
   const picked = new Set(Array.isArray(now) ? now : typeof now === 'string' && now ? [now] : []);
   const inputs = choices.map(([value], i) => {
-    const input = h('input', { type: multiple ? 'checkbox' : 'radio', name: `${id}-opt`, value, id: `${id}-${i}` });
+    const input = h('input', {
+      type: multiple ? 'checkbox' : 'radio',
+      name: `${id}-opt`,
+      value,
+      id: `${id}-${i}`,
+      // a radio group is required natively; a checkbox is not allowed `required` (it would demand every box)
+      required: q.required && !multiple,
+      'aria-required': q.required && multiple ? 'true' : null,
+    });
     input.checked = picked.has(value);
     input.addEventListener('change', () => {
       if (!multiple) return setAnswer(ctx, q, value);
@@ -255,10 +264,10 @@ function pickQuestion(ctx: FieldContext, q: LeadFormQuestion): FieldView {
   const extra: string[] = [];
   if (q.help) extra.push(`${id}-help`);
   if (multiple) extra.push(`${id}-hint`);
-  const legend = h('legend', {}, q.label, !q.required && h('small', { text: COPY.optional }));
+  const legend = h('legend', {}, q.label, q.required && h('span', { class: 'req', 'aria-hidden': 'true', text: ' *' }), !q.required && h('small', { text: COPY.optional }));
   const root = h(
     'fieldset',
-    { class: 'f', 'data-field': key, id },
+    { class: 'f', 'data-field': key, id, role: multiple ? 'group' : 'radiogroup', 'aria-required': q.required && !multiple ? 'true' : null },
     legend,
     q.help && h('p', { class: 'help', id: `${id}-help`, text: q.help }),
     multiple && h('p', { class: 'help', id: `${id}-hint`, text: COPY.multipleHint }),
