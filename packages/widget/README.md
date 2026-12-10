@@ -293,8 +293,8 @@ page). Paste where the form goes:
 
 The form's title and intro read the same light markup as a Vitrina landing (0.31.2): in the title, one `*word*` is
 drawn as the accent; in the intro, `**bold**`, `*italic*` and `[label](https://…)` links (http, https, mailto, a
-`#fragment` or a `/path` on your own site). Anything else stays text, and question labels and the consent are always
-plain text.
+`#fragment` or a `/path` on your own site). Anything else stays text. The consent line reads the same markup as the
+intro (0.31.3), so it can link to the privacy policy; question labels and options are always plain text.
 
 ### Look and custom CSS
 

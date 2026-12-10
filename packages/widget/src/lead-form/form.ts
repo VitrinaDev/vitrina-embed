@@ -166,11 +166,11 @@ function clearDraft(publicId: string): void {
   }
 }
 
-function buildViews(ctx: FieldContext, content: LeadFormContent): FieldView[] {
+function buildViews(ctx: FieldContext, content: LeadFormContent, inFrame: boolean): FieldView[] {
   const views: FieldView[] = [nameField(ctx), phoneField(ctx)];
   if (content.email !== 'hidden') views.push(emailField(ctx, content.email));
   for (const q of renderableQuestions(content)) views.push(questionField(ctx, q));
-  if (content.consent.mode === 'checkbox') views.push(consentField(ctx, content.consent.text));
+  if (content.consent.mode === 'checkbox') views.push(consentField(ctx, content.consent.text, inFrame));
   return views;
 }
 
@@ -262,7 +262,7 @@ export function mountLeadForm(el: HTMLElement, options: MountLeadFormOptions): L
         if (phase === 'failed') setPhase('idle');
       },
     };
-    views = buildViews(ctx, content);
+    views = buildViews(ctx, content, options.inFrame === true);
     const layout = LAYOUTS[content.mode ?? 'single'] ?? single;
     // The single-screen default look (2026-12-09): the card stylesheet, in the
     // base style. Steps mode keeps its own markup and styles untouched.
