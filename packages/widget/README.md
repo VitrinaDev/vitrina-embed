@@ -379,7 +379,9 @@ single screen. A form with no question is drawn as a single screen.
 The dealer's visit scheduler drawn **inside a page** (a car's own page), not only in the floating chat. It is the
 same booking flow as the chat's (same routes, same slot rules, same «Mis visitas»), laid out as a block that takes
 the width of its container. It draws in its own shadow root, with a transparent background, so it sits on your page's
-own colours, light or dark. Paste where the scheduler goes:
+own colours, light or dark. The block draws **no heading of its own**: it starts at the intro line, so put your
+page's own section heading («Agenda tu visita», or whatever your site says) above it, in your own typeface. Paste
+where the scheduler goes:
 
 ```html
 <div data-vitrina-booking

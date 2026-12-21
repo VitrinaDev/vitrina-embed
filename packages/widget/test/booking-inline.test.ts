@@ -243,6 +243,19 @@ describe('the picker', () => {
     expect(server.last('availability').url.searchParams.has('vehicle_id')).toBe(false);
   });
 
+  it('draws no heading of its own: the section heading belongs to the host page', async () => {
+    const m = await mount();
+    // The picker starts at the intro line. A dealer's page has its own «Agenda tu visita», in its own face.
+    expect(m.all('h1, h2, h3, [role="heading"]')).toHaveLength(0);
+    expect(m.must('.vb').firstElementChild).toBe(m.must('.vb-intro'));
+    expect(m.root.textContent).not.toContain('Agenda tu visita');
+    // The later screens title themselves (h3), in the block's own sans face, never the page's.
+    await toSummary(m);
+    expect(m.all('h1, h2')).toHaveLength(0);
+    expect(m.all('h3').map((h) => h.textContent)).toEqual(['Revisa y confirma']);
+    expect(m.must('style').textContent).toMatch(/:host\s*\{[^}]*all:\s*initial/);
+  });
+
   it('speaks English when asked, and the tenant language otherwise', async () => {
     const en = await mount({ locale: 'en' });
     expect(en.must('.vb-intro').textContent).toContain('Pick the day and time');
