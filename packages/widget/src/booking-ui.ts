@@ -175,6 +175,14 @@ export interface BookingViewState {
   turnstileRequired: boolean;
   /** Present only in the clinic flow. */
   clinic?: ClinicFlowView | null;
+  /**
+   * Horizon mode only (the inline embed, 0.32.0): every day of the strip, today
+   * → the horizon's last day, as 'YYYY-MM-DD' in the dealer's clock. The
+   * overlay never reads it.
+   */
+  horizonDays?: string[];
+  /** Horizon mode only: the server's `configured` (false = no schedule yet). */
+  configured?: boolean;
 }
 
 export interface BookingCallbacks {

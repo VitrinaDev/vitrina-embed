@@ -50,7 +50,32 @@ export interface BookingControllerDeps {
    * this field existed.
    */
   turnstile: TurnstileGate | null;
+  /**
+   * HORIZON MODE (0.32.0, the inline embed). Absent ⇒ everything below is the
+   * month-by-month machine it has always been.
+   *
+   * `true` ⇒ availability is read ONCE for the whole booking horizon instead of
+   * one calendar month per navigation, because the inline painter shows a strip
+   * of days rather than a month grid. The same cache, the same reload on a
+   * slot-taken bounce, the same `slotsForDay`; only the window differs. In this
+   * mode the state also carries `horizonDays` + `configured`, and the first day
+   * with a free hour is preselected (the strip has no "pick a day" step).
+   */
+  horizon?: boolean;
+  /**
+   * Extra fields for the booking POST (0.32.0, the inline embed): the car's
+   * title and the page the visit was booked from. Absent ⇒ the POST body is
+   * byte-identical to what it was before this field existed.
+   */
+  getBookingContext?(): { vehicleLabel?: string | null; pageUrl?: string | null };
 }
+
+/** How far ahead horizon mode asks. The server clamps `to` to the dealer's own
+ *  horizon (14 days by default, 365 at most); this caps the strip and the
+ *  payload for the few agendas open further than three months. */
+export const HORIZON_MAX_DAYS = 92;
+const HORIZON_KEY = 'horizon';
+const MS_PER_DAY = 86_400_000;
 
 export interface BookingController {
   /** Handed straight to createBookingUi. */
@@ -65,8 +90,12 @@ export interface BookingController {
    * config resolves; a null clears the gate (tenant switched Turnstile off).
    */
   setTurnstile(gate: TurnstileGate | null): void;
-  /** Chip "Agendar visita". */
-  openBooking(): void;
+  /**
+   * Chip "Agendar visita". `reload` (0.32.0) re-reads availability instead of
+   * reusing the cache: the inline embed passes it when the page points the
+   * block at another car.
+   */
+  openBooking(opts?: { reload?: boolean }): void;
   /** Chip "Mis visitas". */
   openVisits(): void;
   /** Recompute the chip from the keyring (called once on enable). */
@@ -165,6 +194,35 @@ function slotTime(slot: AvailabilitySlot, timeZone: string | null): string {
 interface MonthEntry {
   slots: AvailabilitySlot[];
   counts: Record<string, number>;
+}
+
+/** Horizon mode: today 00:00 → today + HORIZON_MAX_DAYS, ISO8601 with offset. */
+function horizonRange(timeZone: string | null): { from: string; to: string } {
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + HORIZON_MAX_DAYS);
+  const ymd = (d: Date): string => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  return {
+    from: `${ymd(now)}T00:00:00${zoneOffset(now, timeZone)}`,
+    to: `${ymd(end)}T23:59:59${zoneOffset(end, timeZone)}`,
+  };
+}
+
+/** Every 'YYYY-MM-DD' from `first` to `last` inclusive, capped at `max` days. */
+function dayKeysBetween(first: string, last: string, max: number): string[] {
+  const parse = (key: string): number | null => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  };
+  const start = parse(first);
+  if (start === null) return [];
+  const end = Math.max(start, parse(last) ?? start);
+  const out: string[] = [];
+  // UTC arithmetic on whole days: no DST hour can skip or repeat a date.
+  for (let at = start; at <= end && out.length < max; at += MS_PER_DAY) {
+    const d = new Date(at);
+    out.push(`${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`);
+  }
+  return out;
 }
 
 function emptyForm(): BookingViewState['form'] {
@@ -267,11 +325,44 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
     return { slots, counts };
   }
 
+  /**
+   * Horizon mode only: the strip's days (today → the horizon's last day, in the
+   * dealer's clock), whether a schedule exists at all, and the first day with a
+   * free hour preselected when the visitor has not chosen one.
+   */
+  function applyHorizon(entry: MonthEntry, configured: boolean | null): void {
+    const todayKey = wallClock(new Date().toISOString(), timezone).day;
+    const asked = new Date(Date.now() + HORIZON_MAX_DAYS * MS_PER_DAY).toISOString();
+    const lastSlot = entry.slots.reduce((max, s) => {
+      const day = slotDay(s, timezone);
+      return day > max ? day : max;
+    }, '');
+    // No `horizonEnd` ⇒ an older server: the strip then reaches the last day it
+    // sent an hour for, and never less than two weeks.
+    const endKey = horizonEnd
+      ? wallClock(horizonEnd, timezone).day
+      : [lastSlot, wallClock(new Date(Date.now() + 13 * MS_PER_DAY).toISOString(), timezone).day].sort()[1]!;
+    const cap = wallClock(asked, timezone).day;
+    state.horizonDays = todayKey
+      ? dayKeysBetween(todayKey, endKey && endKey < cap ? endKey : cap, HORIZON_MAX_DAYS + 1)
+      : [];
+    if (configured !== null) state.configured = configured;
+    if (state.step === 'fecha' && !state.selectedDay) {
+      const first = state.horizonDays.find((day) => (entry.counts[day] ?? 0) > 0);
+      if (first) {
+        state.selectedDay = first;
+        state.daySlots = slotsForDay(first);
+        state.step = 'hora';
+      }
+    }
+  }
+
   async function loadMonth(anchor: Date, force = false): Promise<void> {
-    const key = monthKeyOf(anchor);
+    const key = deps.horizon ? HORIZON_KEY : monthKeyOf(anchor);
     const cached = months.get(key);
     if (cached && !force) {
       applyMonth(anchor, cached);
+      if (deps.horizon) applyHorizon(cached, null);
       state.loading = false;
       render();
       return;
@@ -282,7 +373,7 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
     state.error = state.error === 'loadFailed' ? null : state.error;
     render();
 
-    const { from, to } = monthRange(anchor, timezone);
+    const { from, to } = deps.horizon ? horizonRange(timezone) : monthRange(anchor, timezone);
     const vehicle = deps.getVehicle();
     const res = await transport.fetchAvailability({
       from,
@@ -302,6 +393,7 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
     const entry = indexSlots(res.data.slots);
     months.set(key, entry);
     applyMonth(anchor, entry);
+    if (deps.horizon) applyHorizon(entry, res.data.configured);
     // A reload while the visitor is looking at an hour grid must refresh THAT
     // grid too, or a retry repaints the same stale hours it just re-read.
     if (state.selectedDay) state.daySlots = slotsForDay(state.selectedDay);
@@ -310,7 +402,7 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
   }
 
   function slotsForDay(day: string): BookingSlotView[] {
-    const entry = months.get(monthKeyOf(state.monthAnchor));
+    const entry = months.get(deps.horizon ? HORIZON_KEY : monthKeyOf(state.monthAnchor));
     if (!entry) return [];
     return entry.slots
       .filter((s) => slotDay(s, timezone) === day)
@@ -403,6 +495,7 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
     // stays the single source of truth.
     const turnstileToken = turnstile ? await turnstile.token() : null;
     if (destroyed || gen !== generation) return;
+    const context = deps.getBookingContext?.();
     const res = await transport.bookAppointment({
       startsAt: slot.startsAt,
       endsAt: slot.endsAt,
@@ -411,6 +504,8 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
       email: state.form.email.trim() || undefined,
       vehicleId: vehicle.id,
       turnstileToken: turnstileToken ?? undefined,
+      ...(context?.vehicleLabel ? { vehicleLabel: context.vehicleLabel } : {}),
+      ...(context?.pageUrl ? { pageUrl: context.pageUrl } : {}),
     });
     if (destroyed || gen !== generation) return;
     state.submitting = false;
@@ -609,7 +704,7 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
       // appears (or disappears) and `onTurnstileSlot` mounts the fresh widget.
       if (state.step === 'resumen') render();
     },
-    openBooking(): void {
+    openBooking(opts?: { reload?: boolean }): void {
       // Reset the FLOW, keep the FORM. A visitor who stepped out and came back
       // should not retype their own name.
       state.step = 'fecha';
@@ -622,7 +717,7 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
       const now = new Date();
       const anchor =
         state.monthAnchor.getTime() > 0 ? state.monthAnchor : new Date(now.getFullYear(), now.getMonth(), 1);
-      void loadMonth(anchor);
+      void loadMonth(anchor, opts?.reload === true);
     },
     openVisits(): void {
       void loadVisits();

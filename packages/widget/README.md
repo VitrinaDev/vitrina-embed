@@ -374,6 +374,123 @@ single screen. A form with no question is drawn as a single screen.
 
 ---
 
+## Inline booking (`booking.js`)
+
+The dealer's visit scheduler drawn **inside a page** (a car's own page), not only in the floating chat. It is the
+same booking flow as the chat's (same routes, same slot rules, same «Mis visitas»), laid out as a block that takes
+the width of its container. It draws in its own shadow root, with a transparent background, so it sits on your page's
+own colours, light or dark. Paste where the scheduler goes:
+
+```html
+<div data-vitrina-booking
+     data-key="pk_XXXX"
+     data-vehicle="veekls:680aa5b4ee7654137a594df5"
+     data-vehicle-label="Chevrolet Traverse 2020"></div>
+<script src="https://api.vitrinadev.com/booking.js" async></script>
+```
+
+The visitor picks a day from a strip that covers the dealer's whole booking horizon (closed days stay visible,
+dimmed), picks an hour, fills name, phone and an optional email in place, reviews and confirms. The confirmation
+shows the visit's code (`A-<n>`) with «Cancelar visita» and «Agendar otra»; a returning visitor gets a quiet
+«Mis visitas (n)» link.
+
+| Attribute | On | What it does |
+| --- | --- | --- |
+| `data-vitrina-booking` | element | Marks the element. Every one on the page is mounted. |
+| `data-key` | element, or the script tag | The workspace's publishable key (`pk_…`). Order: element, script tag, then `window.vitrinaChat.publicKey`, so a page that already installs the chat repeats nothing. |
+| `data-api` | element, or the script tag | The API base. Order: element, script tag, `window.vitrinaChat.apiBaseUrl`, then the script's own origin + `/api/v1`. |
+| `data-vehicle` | element | The car, as a reference the server resolves (see below). Optional: without it the visit is a general one. |
+| `data-vehicle-label` | element | The car's title as the visitor reads it («Chevrolet Traverse 2020»). Optional. |
+| `data-locale` | element | `es` or `en`. Default: the workspace's language. |
+| `data-theme` | element | `light`, `dark` or `auto` (default). `auto` reads the background the block sits on. |
+| `data-accent` | element | A CSS colour for the selected day, the selected hour and the main button. Default: the workspace's accent. |
+
+**The vehicle reference** is opaque to the embed: it is sent as `vehicle_id` when reading availability and when
+booking, and the server resolves it. Three forms:
+
+- a Vitrina vehicle id (a uuid);
+- `<provider>:<external id>`, the id the car has in the stock system the workspace syncs from, e.g.
+  `veekls:680aa5b4ee7654137a594df5`;
+- `plate:<patente>`, e.g. `plate:ABCD12`.
+
+The booking also carries `vehicle_label` (the title, up to 200 characters) and `page_url` (the page it was booked
+from: http(s) only, without the `#hash`, up to 2000 characters), so the dealer sees which car and which page a visit
+came from even when the reference cannot be resolved. Only the inline embed sends these two; the chat's booking is
+unchanged.
+
+**What the host page can read**
+
+- `data-vitrina-state` on the element: `loading`, then `ready`, or `unavailable`.
+- **`unavailable` means nothing is drawn.** Booking is turned on per workspace in Vitrina (`GET /widget/config`
+  answers `bookingEnabled`). With it off, with a key the page's domain is not allowed to use, with no key at all, or
+  when the config cannot be read, the element stays empty: never a broken calendar on your page. Style around it
+  with `[data-vitrina-state="unavailable"] { display: none }` on your own wrapper if you show a heading above it.
+- `vitrina-booking:done` on the element (it bubbles) when a visit is confirmed, with
+  `{ display_id, starts_at, ends_at, vehicle_id, vehicle_label }`. No name, no phone, no token.
+- Elements added later: `VitrinaBooking.scan(root?)`. Mounting the same element twice, or loading the script twice,
+  does nothing. Changing `data-vehicle` / `data-vehicle-label` on a mounted element points the block at the new car
+  (a single-page site only edits the attributes).
+
+**Behaviour worth knowing**
+
+- One availability request covers the whole horizon: the embed asks for up to 92 days from today and the server
+  clamps the answer to the workspace's own booking horizon (14 days unless changed in Vitrina).
+- A slot taken while the form was open bounces the visitor back to the hours with what they typed kept. A workspace
+  with Cloudflare Turnstile on shows the challenge on the review step.
+- The visits a visitor books are kept on their device under `vtr:widget:<pk_>:bookings`, the same list the chat uses:
+  a visit booked inline shows in the chat's «Mis reservas» and a visit booked in the chat shows in «Mis visitas».
+- When the workspace has no free hours, the block says so. If the chat widget is on the same page it also offers
+  «Escríbenos y coordinamos tu visita», which opens the chat with a draft; without a chat that link is not shown.
+- The block follows the width of its **container**, from 280 px up (form fields go from one column to three), and
+  holds its height while loading for a returning visitor, so your page does not jump.
+- Keyboard: the day strip and the hours are radio groups (one tab stop each, arrow keys move and choose, Home/End
+  jump); errors and the hours of the chosen day are announced to screen readers.
+
+### npm (`mountBooking`)
+
+The same component from the package's main entry, with types:
+
+```ts
+import { mountBooking } from '@vitrina/widget';
+
+const el = document.getElementById('agenda');
+if (el) {
+  const booking = mountBooking(el, {
+    publicKey: 'pk_XXXX',
+    apiBaseUrl: 'https://api.vitrinadev.com/api/v1',
+    vehicleId: 'veekls:680aa5b4ee7654137a594df5',
+    vehicleLabel: 'Chevrolet Traverse 2020',
+    onBooked: (visit) => console.log(visit.display_id),
+  });
+  await booking.ready; // drawn, or known to be unavailable; never rejects
+  booking.setVehicle('plate:ABCD12', 'Toyota RAV4 2022'); // a route change in a single-page site
+  booking.destroy(); // removes the DOM and every listener
+}
+```
+
+Options: `{ publicKey, apiBaseUrl, vehicleId?, vehicleLabel?, locale?, theme?, onBooked? }`. `theme` is a mode
+(`'light' | 'dark' | 'auto'`) or `{ mode, accent, palette, radius, font }` (`palette`, `radius` and `font` are the
+chat's own shapes). It returns `{ ready, setVehicle(id, label?), destroy() }` and never throws: a missing key or an
+element that cannot take a shadow root ends as `unavailable`. Types: `MountBookingOptions`, `BookingHandle`,
+`BookingDone`, `BookingMountState`, `BookingTheme`, `BookingThemeMode`.
+
+### Content-Security-Policy
+
+One Vitrina host, as with the chat:
+
+```
+script-src  https://api.vitrinadev.com;
+connect-src https://api.vitrinadev.com;
+```
+
+Two additions, only when they apply: a workspace with Turnstile on needs `https://challenges.cloudflare.com` in
+`script-src` and `frame-src`; a workspace whose font is a web font loads it from Google Fonts
+(`style-src https://fonts.googleapis.com; font-src https://fonts.gstatic.com`), and falls back to the system font when
+the policy blocks it. The block's own styles are a `<style>` element inside its shadow root, like the chat's and the
+lead form's, so a policy that forbids inline styles must allow them (`style-src 'unsafe-inline'` or a hash).
+
+---
+
 ## Configuration options
 
 | Option           | Type                          | Required | Default            | Description                                                                 |
@@ -454,6 +571,10 @@ correctly next to a label that is not about a visit.
 Set `vehicleLabel` alongside `vehicleId` if you want the car named on the
 booking summary; without a label the widget shows no vehicle line at all rather
 than an empty card.
+
+To put the scheduler inside a page instead of the chat panel (a car's own page),
+see [Inline booking](#inline-booking-bookingjs). It is the same flow and the same
+keyring, so a visit booked in one shows in the other.
 
 ### Clinics: the clinic booking flow
 
@@ -971,7 +1092,13 @@ from ~2020 onward. No IE11 support.
 ## Development
 
 ```bash
-pnpm build       # tsup → dist/ (ESM library + IIFE loader + IIFE combined tag + .d.ts)
+pnpm build       # tsup → dist/ (ESM library + .d.ts, and the IIFE scripts: loader, tag, boot, lead-form, lead-form-frame, visor, booking)
+pnpm size        # gzip size of each script against its budget (after a build)
 pnpm typecheck   # tsc --noEmit
 pnpm test        # vitest (happy-dom)
 ```
+
+`demo/booking.html` is a fake car page for the inline booking, against an API mocked in the page (`demo/mock-api.js`:
+a 21-day horizon with closed days and taken hours). Build, serve `packages/widget` with any static server and open
+`/demo/booking.html`. Query parameters: `width=320|720|1100`, `bg=dark`, `chat=1` (adds the floating widget),
+`scenario=fail|empty|unconfigured|off|taken|slow`. It is not part of the published package.

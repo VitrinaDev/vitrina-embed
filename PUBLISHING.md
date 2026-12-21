@@ -10,8 +10,8 @@ npm, so the very first release is a manual publish from your machine:
 
 ```bash
 # from the repo root, logged in to npm as a member of the `vitrina` org
-pnpm --filter @vitrina/widget build      # emits dist/ (index.js, index.d.ts, loader.global.js)
-pnpm --filter @vitrina/widget test       # 57 tests, must be green
+pnpm --filter @vitrina/widget build      # emits dist/: index.js + index.d.ts, and the scripts (loader, tag, boot, lead-form, lead-form-frame, visor, booking).global.js
+pnpm --filter @vitrina/widget test       # the whole suite must be green
 cd packages/widget
 npm publish                              # publishConfig.access=public already set; add --otp=<code> if 2FA
 ```

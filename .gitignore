@@ -9,3 +9,6 @@ dist/
 .env
 .env.local
 .turbo/
+
+# Local screenshots of the inline booking demo (packages/widget/demo)
+.screenshots/

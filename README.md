@@ -37,7 +37,7 @@ Full options, the imperative handle (`open()` / `close()` / `setVehicle()` /
 
 | Package | What it is | Status |
 |---|---|---|
-| [`@vitrina/widget`](packages/widget) | The embeddable chat widget: Shadow-DOM launcher + conversation panel, optional Home/Help tabs, Home quick actions (comprar / vender / lo buscamos por ti), SSE transport, server-resolved theming, visit booking ("Agendar visita", per-tenant), and a `<script>` loader for no-build sites. | **shipped** — [![npm](https://img.shields.io/npm/v/@vitrina/widget.svg)](https://www.npmjs.com/package/@vitrina/widget) |
+| [`@vitrina/widget`](packages/widget) | The embeddable chat widget: Shadow-DOM launcher + conversation panel, optional Home/Help tabs, Home quick actions (comprar / vender / lo buscamos por ti), SSE transport, server-resolved theming, visit booking ("Agendar visita", per-tenant) in the panel or inline in a page (`booking.js`), a standalone lead form (`lead-form.js`), and a `<script>` loader for no-build sites. | **shipped** — [![npm](https://img.shields.io/npm/v/@vitrina/widget.svg)](https://www.npmjs.com/package/@vitrina/widget) |
 
 Reserved for later, and deliberately not scaffolded until something needs them:
 `@vitrina/react` (headless hooks) and `@vitrina/stock-ui` (themeable stock
