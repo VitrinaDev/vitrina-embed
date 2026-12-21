@@ -1022,6 +1022,10 @@ export class VitrinaTransport {
     /** Cloudflare Turnstile token; omitted when the tenant's config carries
      *  no site key (the server then fails open — or 400s, its call). */
     turnstileToken?: string;
+    /** The car's title and the page booked from (0.32.0, the inline embed
+     *  only): absent ⇒ the body is exactly what it was before these existed. */
+    vehicleLabel?: string;
+    pageUrl?: string;
   }): Promise<CallResult<BookingResult>> {
     const body: Record<string, unknown> = {
       starts_at: input.startsAt,
@@ -1034,6 +1038,8 @@ export class VitrinaTransport {
     if (input.vehicleId) body.vehicle_id = input.vehicleId;
     if (input.notes) body.notes = input.notes;
     if (input.turnstileToken) body.turnstile_token = input.turnstileToken;
+    if (input.vehicleLabel) body.vehicle_label = input.vehicleLabel;
+    if (input.pageUrl) body.page_url = input.pageUrl;
 
     const res = await this.call<unknown>('/widget/appointments', {
       method: 'POST',

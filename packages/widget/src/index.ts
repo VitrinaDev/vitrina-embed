@@ -112,6 +112,25 @@ export type {
   PublicLeadForm,
 } from './lead-form';
 
+// The inline booking block for bundler users (0.32.0): the same component the
+// one-line script (`/booking.js`) draws. The visit scheduler inside a page (a
+// car's page on a dealer's own site), over the SAME booking state machine as
+// the chat's overlay.
+//
+//   import { mountBooking } from '@vitrina/widget';
+//   const el = document.getElementById('agendar');
+//   if (el) mountBooking(el, { publicKey: 'pk_…', apiBaseUrl: 'https://api.vitrinadev.com/api/v1',
+//     vehicleId: 'veekls:680aa5b4ee7654137a594df5', vehicleLabel: 'Chevrolet Traverse 2020' });
+export { mountBooking } from './booking-inline';
+export type {
+  BookingDone,
+  BookingHandle,
+  BookingMountState,
+  BookingTheme,
+  BookingThemeMode,
+  MountBookingOptions,
+} from './booking-inline';
+
 /**
  * Who the visitor is, as a form told us. Rides with the message the form
  * composed — the webchat ingress puts it on the lead, which is the whole point

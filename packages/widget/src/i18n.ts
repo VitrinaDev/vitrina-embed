@@ -998,3 +998,171 @@ export function makeT(locale: WidgetLocale): Translate {
   const table = STRINGS[locale] ?? STRINGS.es;
   return (key: StringKey): string => table[key] ?? STRINGS.es[key] ?? key;
 }
+
+// --- Inline booking (0.32.0) -------------------------------------------------
+//
+// The copy of the inline booking embed (`booking.global.js`, `mountBooking`):
+// the scheduler drawn inside a car's page. It lives in its OWN table, apart from
+// WidgetStrings, for two reasons. The chat never reads these, so a bundler
+// drops them from the chat scripts (they cost a dealer's chat nothing); and the
+// chat's booking copy is deliberately neutral ("reserva"), because its chip may
+// say anything, while a block on a car's page is always about a visit.
+//
+// The inline view still reads the shared keys where the words are the same
+// (field labels, the consent line, the refusal messages), through `makeT`.
+// `{vehicle}`, `{day}`, `{time}`, `{n}` are filled by the view.
+export interface InlineBookingStrings {
+  /** The block's accessible name. */
+  regionLabel: string;
+  introVehicle: string;
+  intro: string;
+  /** The first tile's weekday line. */
+  today: string;
+  /** Appended to a closed day's accessible name. */
+  dayClosed: string;
+  /** The hour group's accessible name: "Horas del {day}". */
+  hoursFor: string;
+  /** Read out when the hour list changes. */
+  hoursAnnounceOne: string;
+  hoursAnnounceMany: string;
+  noHoursDay: string;
+  emptyTitle: string;
+  emptyBody: string;
+  notConfiguredTitle: string;
+  notConfiguredBody: string;
+  loadFailedTitle: string;
+  loadFailedBody: string;
+  /** The chat hand-off under a dead end; hidden without a chat on the page. */
+  writeUsCta: string;
+  writeUsDraft: string;
+  writeUsDraftVehicle: string;
+  otherDeviceQ: string;
+  otherDeviceDraft: string;
+  /** "{day} a las {time}". */
+  whenAt: string;
+  /** Lead of the form: "Tu visita: {when}". */
+  yourVisit: string;
+  errName: string;
+  errPhone: string;
+  errEmail: string;
+  errConsent: string;
+  summaryWhen: string;
+  confirmCta: string;
+  /** Read out while the booking is being sent. */
+  confirmingAnnounce: string;
+  doneTitle: string;
+  doneBody: string;
+  codeLabel: string;
+  cancelVisitCta: string;
+  bookAnotherCta: string;
+  myVisits: string;
+  backToAgenda: string;
+  noVisits: string;
+  cancelTitle: string;
+  keepVisitCta: string;
+  cancelledTitle: string;
+}
+export type InlineBookingKey = keyof InlineBookingStrings;
+
+export const INLINE_BOOKING_STRINGS: Record<WidgetLocale, InlineBookingStrings> = {
+  es: {
+    regionLabel: 'Agendar visita',
+    introVehicle: 'Elige el día y la hora que te acomoden para ver el {vehicle} en persona.',
+    intro: 'Elige el día y la hora que te acomoden para visitarnos.',
+    today: 'Hoy',
+    dayClosed: 'sin horas disponibles',
+    hoursFor: 'Horas del {day}',
+    hoursAnnounceOne: '1 hora disponible el {day}.',
+    hoursAnnounceMany: '{n} horas disponibles el {day}.',
+    noHoursDay: 'No quedan horas este día. Elige otro.',
+    emptyTitle: 'No quedan horas disponibles',
+    emptyBody: 'Por ahora no tenemos horas libres en los próximos días.',
+    notConfiguredTitle: 'La agenda todavía no está disponible',
+    notConfiguredBody: 'Estamos preparando nuestros horarios de visita.',
+    loadFailedTitle: 'No pudimos cargar la agenda',
+    loadFailedBody: 'Revisa tu conexión y vuelve a intentarlo.',
+    writeUsCta: 'Escríbenos y coordinamos tu visita',
+    writeUsDraft: 'Hola, quiero agendar una visita. ¿Me avisan cuando tengan horas disponibles?',
+    writeUsDraftVehicle:
+      'Hola, quiero agendar una visita para ver el {vehicle}. ¿Me avisan cuando tengan horas disponibles?',
+    otherDeviceQ: '¿Agendaste desde otro dispositivo? Escríbenos y lo vemos contigo',
+    otherDeviceDraft: 'Hola, agendé una visita desde otro dispositivo y quiero revisarla.',
+    whenAt: '{day} a las {time}',
+    yourVisit: 'Tu visita: {when}',
+    errName: 'Escribe tu nombre.',
+    errPhone: 'Escribe tu teléfono de contacto.',
+    errEmail: 'Revisa el email, parece incompleto.',
+    errConsent: 'Marca la casilla para que podamos coordinar tu visita.',
+    summaryWhen: 'Día y hora',
+    confirmCta: 'Confirmar visita',
+    confirmingAnnounce: 'Confirmando tu visita.',
+    doneTitle: 'Visita confirmada',
+    doneBody: 'Te esperamos. Si necesitamos coordinar algo antes, te contactamos.',
+    codeLabel: 'Código',
+    cancelVisitCta: 'Cancelar visita',
+    bookAnotherCta: 'Agendar otra',
+    myVisits: 'Mis visitas',
+    backToAgenda: 'Volver a la agenda',
+    noVisits: 'Todavía no tienes visitas agendadas.',
+    cancelTitle: '¿Cancelar esta visita?',
+    keepVisitCta: 'Mantener la visita',
+    cancelledTitle: 'Visita cancelada',
+  },
+  en: {
+    regionLabel: 'Book a visit',
+    introVehicle: 'Pick the day and time that suit you to see the {vehicle} in person.',
+    intro: 'Pick the day and time that suit you to visit us.',
+    today: 'Today',
+    dayClosed: 'no times available',
+    hoursFor: 'Times on {day}',
+    hoursAnnounceOne: '1 time available on {day}.',
+    hoursAnnounceMany: '{n} times available on {day}.',
+    noHoursDay: 'No times left this day. Pick another.',
+    emptyTitle: 'No times available',
+    emptyBody: 'We have no free times in the coming days for now.',
+    notConfiguredTitle: 'The calendar is not available yet',
+    notConfiguredBody: 'We are setting up our visiting hours.',
+    loadFailedTitle: 'We could not load the calendar',
+    loadFailedBody: 'Check your connection and try again.',
+    writeUsCta: 'Message us and we will arrange your visit',
+    writeUsDraft: 'Hi, I want to book a visit. Can you let me know when you have times available?',
+    writeUsDraftVehicle:
+      'Hi, I want to book a visit to see the {vehicle}. Can you let me know when you have times available?',
+    otherDeviceQ: 'Booked from another device? Message us and we will sort it out with you',
+    otherDeviceDraft: 'Hi, I booked a visit from another device and I want to check it.',
+    whenAt: '{day} at {time}',
+    yourVisit: 'Your visit: {when}',
+    errName: 'Enter your name.',
+    errPhone: 'Enter your contact phone number.',
+    errEmail: 'Check the email, it looks incomplete.',
+    errConsent: 'Tick the box so we can arrange your visit.',
+    summaryWhen: 'Day and time',
+    confirmCta: 'Confirm visit',
+    confirmingAnnounce: 'Confirming your visit.',
+    doneTitle: 'Visit confirmed',
+    doneBody: 'We look forward to seeing you. If we need to arrange anything first, we will contact you.',
+    codeLabel: 'Code',
+    cancelVisitCta: 'Cancel visit',
+    bookAnotherCta: 'Book another',
+    myVisits: 'My visits',
+    backToAgenda: 'Back to the calendar',
+    noVisits: 'You have no visits booked yet.',
+    cancelTitle: 'Cancel this visit?',
+    keepVisitCta: 'Keep the visit',
+    cancelledTitle: 'Visit cancelled',
+  },
+};
+
+export type InlineTranslate = (key: InlineBookingKey, vars?: Record<string, string | number>) => string;
+
+/** Translator for the inline booking copy, with `{name}` placeholders filled. */
+export function makeInlineT(locale: WidgetLocale): InlineTranslate {
+  const table = INLINE_BOOKING_STRINGS[locale] ?? INLINE_BOOKING_STRINGS.es;
+  return (key, vars) => {
+    const text = table[key] ?? INLINE_BOOKING_STRINGS.es[key] ?? key;
+    if (!vars) return text;
+    return text.replace(/\{(\w+)\}/g, (whole, name: string) =>
+      Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : whole,
+    );
+  };
+}

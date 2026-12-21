@@ -1,6 +1,6 @@
 {
   "name": "@vitrina/widget",
-  "version": "0.31.3",
+  "version": "0.32.0",
   "description": "Vitrina embeddable chat widget for dealer websites — shadow-DOM UI, real-time SSE, publishable origin-locked key.",
   "type": "module",
   "license": "MIT",
@@ -18,7 +18,8 @@
     "./boot": "./dist/boot.global.js",
     "./visor": "./dist/visor.global.js",
     "./lead-form": "./dist/lead-form.global.js",
-    "./lead-form-frame": "./dist/lead-form-frame.global.js"
+    "./lead-form-frame": "./dist/lead-form-frame.global.js",
+    "./booking": "./dist/booking.global.js"
   },
   "files": [
     "dist",

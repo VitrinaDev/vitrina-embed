@@ -34,6 +34,12 @@ export interface BookingRecord {
   startsAt: string;
 }
 
+/** What one booking surface tells the other on the same page. Never a token. */
+export interface BookingRingChange {
+  /** The public code (`A-<n>`) of a visit that was just cancelled. */
+  cancelled?: string;
+}
+
 export interface BookingStore {
   /** Every held record, oldest visit first. Never throws, never null. */
   list(): BookingRecord[];
@@ -41,7 +47,26 @@ export interface BookingStore {
   add(record: BookingRecord): void;
   /** Drop one token — used when its GET 404s. */
   remove(token: string): void;
+  /**
+   * Say that the visitor's visits changed without the ring changing: a
+   * cancellation keeps its record (it is the receipt), so no write announces it.
+   */
+  notify(change: BookingRingChange): void;
+  /**
+   * Hear about a change made through ANOTHER store of the same key on this page
+   * (0.32.0: the chat and the inline booking side by side). A store never hears
+   * itself, so a page with one surface hears nothing. Returns the unsubscribe.
+   */
+  subscribe(listener: (change: BookingRingChange) => void): () => void;
 }
+
+/**
+ * The same-page signal. `storage` events only reach OTHER tabs, so two surfaces
+ * on one page need their own: a `CustomEvent` on `window` naming the ring's
+ * storage key and the store that changed it. It carries no token and no
+ * personal data.
+ */
+const RING_EVENT = 'vitrina-bookings:changed';
 
 /** Coerce a stored array, dropping anything that is not a usable record. */
 function coerceRecords(input: unknown): BookingRecord[] {
@@ -77,12 +102,22 @@ function byStartsAt(a: BookingRecord, b: BookingRecord): number {
 export function createBookingStore(publicKey: string): BookingStore {
   const key = storageKey(publicKey, KEY_SUFFIX);
   const ls = safeLocalStorage();
+  /** This instance, so it can tell its own signal from the other surface's. */
+  const self = {};
   let memory: BookingRecord[] | null = null;
+  /** A write to storage failed: `memory` is ahead of storage and is the ring. */
+  let memoryOnly = false;
 
+  // STORAGE IS READ EVERY TIME (0.32.0), not once per instance. The ring has
+  // more than one writer: another tab, and since 0.32.0 the inline booking
+  // embed next to the chat on the same page (both keyed by the same pk_). A
+  // ring cached at first read would not see the other writer's visit, and its
+  // next add()/remove() would write the stale copy back over it, losing the
+  // only token that can cancel that visit. With a single writer this reads the
+  // very bytes this instance last wrote, so nothing changes.
   function read(): BookingRecord[] {
-    if (memory) return memory;
-    if (!ls) {
-      memory = [];
+    if (!ls || memoryOnly) {
+      memory ??= [];
       return memory;
     }
     try {
@@ -91,7 +126,7 @@ export function createBookingStore(publicKey: string): BookingStore {
     } catch {
       // Corrupt entry or blocked storage. An unreadable ring is an empty ring;
       // it must never take the widget down with it.
-      memory = [];
+      memory ??= [];
     }
     return memory;
   }
@@ -101,8 +136,21 @@ export function createBookingStore(publicKey: string): BookingStore {
     if (!ls) return;
     try {
       ls.setItem(key, JSON.stringify(records));
+      memoryOnly = false;
     } catch {
-      /* keep the in-memory ring; storage full/blocked */
+      // Keep the in-memory ring; storage full/blocked. From here this instance
+      // trusts its own copy, exactly as it did before storage was re-read.
+      memoryOnly = true;
+    }
+    emit({});
+  }
+
+  function emit(change: BookingRingChange): void {
+    try {
+      if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return;
+      window.dispatchEvent(new CustomEvent(RING_EVENT, { detail: { key, source: self, ...change } }));
+    } catch {
+      /* nobody to tell */
     }
   }
 
@@ -119,6 +167,23 @@ export function createBookingStore(publicKey: string): BookingStore {
         startsAt: record.startsAt,
       });
       write(next);
+    },
+    notify(change: BookingRingChange): void {
+      emit(typeof change?.cancelled === 'string' ? { cancelled: change.cancelled } : {});
+    },
+    subscribe(listener: (change: BookingRingChange) => void): () => void {
+      if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return () => {};
+      const onChange = (event: Event): void => {
+        const detail = (event as CustomEvent<{ key?: unknown; source?: unknown; cancelled?: unknown } | null>).detail;
+        if (!detail || detail.key !== key || detail.source === self) return;
+        try {
+          listener(typeof detail.cancelled === 'string' ? { cancelled: detail.cancelled } : {});
+        } catch {
+          /* a listener's problem is not the ring's */
+        }
+      };
+      window.addEventListener(RING_EVENT, onChange);
+      return () => window.removeEventListener(RING_EVENT, onChange);
     },
     remove(token: string): void {
       const current = read();

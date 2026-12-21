@@ -6,6 +6,7 @@
 //   tag.global.js    — the combined tag (widget + Atribu tracker)
 //   lead-form.global.js — the standalone lead form (embed#53)
 //   lead-form-frame.global.js — the host page's iframe helper (embed#54)
+//   booking.global.js — the inline visit scheduler (0.32.0)
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +21,9 @@ const budgets = {
   // template's text markup (+837 B); 0.30.0: 15,207 B with the frame mode; 0.29.0: 14,408 B; 0.28.0: 12,282 B
   'lead-form.global.js': 17 * KB,
   'lead-form-frame.global.js': 2.5 * KB, // measured 2.0 KB (2,029 B) at 0.30.0
+  // measured 37.5 KB (38,432 B) at 0.32.0. About 12 KB of it is the chat's copy table and transport, shared whole
+  // so there is one booking flow and one source of copy.
+  'booking.global.js': 40 * KB,
 };
 let failed = false;
 for (const [file, budget] of Object.entries(budgets)) {

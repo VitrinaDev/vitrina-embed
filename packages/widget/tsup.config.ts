@@ -110,6 +110,26 @@ export default defineConfig([
     },
   },
   {
+    // 8. Inline booking -> dist/booking.global.js (package.json exports
+    //    "./booking", 0.32.0): the visit scheduler inside a page; auto-mounts on
+    //    [data-vitrina-booking]; served by the API at /booking.js. The chat's
+    //    booking controller, transport and keyring with a second painter
+    //    (src/booking-inline/); none of the chat's UI.
+    entry: { booking: 'src/booking-tag.ts' },
+    format: ['iife'],
+    platform: 'browser',
+    target: 'es2019',
+    dts: false,
+    minify: true,
+    sourcemap: false,
+    clean: false,
+    globalName: 'VitrinaBooking',
+    outDir: 'dist',
+    outExtension() {
+      return { js: '.global.js' };
+    },
+  },
+  {
     // 4. Lazy boot stub -> dist/boot.global.js (package.json exports "./boot",
     //    embed#25): queues API calls and injects widget.js on first
     //    interaction, idle + 4 s, or the auto-open timer. Imports nothing.

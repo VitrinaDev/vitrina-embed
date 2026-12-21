@@ -1,5 +1,65 @@
 # @vitrina/widget
 
+## 0.32.0
+
+**Inline booking: the visit scheduler inside a car's page** (`booking.js`, `mountBooking`). Minor. Dealers with their
+own website can put the scheduler in each car's page instead of only in the floating chat panel.
+
+```html
+<div data-vitrina-booking data-key="pk_XXXX" data-vehicle="veekls:680aa5b4ee7654137a594df5"
+     data-vehicle-label="Chevrolet Traverse 2020"></div>
+<script src="https://api.vitrinadev.com/booking.js" async></script>
+```
+
+- New script `dist/booking.global.js` (global `VitrinaBooking`, package export `./booking`): mounts every
+  `[data-vitrina-booking]`, `VitrinaBooking.scan(root?)` for elements added later; mounting twice or loading the
+  script twice does nothing. Key: `data-key` on the element, then on the script tag, then `window.vitrinaChat.publicKey`.
+  API: `data-api` on the element, then on the script tag, then `window.vitrinaChat.apiBaseUrl`, then the script's own
+  origin + `/api/v1`.
+- npm: `mountBooking(el, { publicKey, apiBaseUrl, vehicleId?, vehicleLabel?, locale?, theme?, onBooked? })` returns
+  `{ ready, setVehicle(id, label?), destroy() }`. Types exported: `MountBookingOptions`, `BookingHandle`,
+  `BookingDone`, `BookingMountState`, `BookingTheme`, `BookingThemeMode`.
+- The car is an opaque reference (`data-vehicle`: a Vitrina id, `<provider>:<external id>` or `plate:<patente>`) sent
+  as `vehicle_id` on availability and on the booking. The inline booking also sends `vehicle_label` (shortened to 200
+  characters) and `page_url` (http(s), no hash). The key, the reference and the URL are sent whole or not at all: a
+  publishable key is never cut (real keys carry their allowed domains and pass 200 characters), a reference goes out
+  as the page wrote it (`plate:zz.bb 13` keeps its dot and its space) unless it is over 200 characters or holds a
+  control character, in which case it is not sent, and a page URL over 2000 characters is left out.
+- Gate: with booking off for the workspace, or a config that cannot be read, nothing is drawn and the element carries
+  `data-vitrina-state="unavailable"`; otherwise `loading`, then `ready`.
+- Layout: a block with no card, in its own shadow root, transparent on light and dark pages. A day strip over the
+  whole booking horizon (closed days dimmed, first open day preselected), hour chips, the form in place, review,
+  confirmation with the visit's code, «Mis visitas (n)» and the cancel flow. Screens for loading, load failed, no
+  hours, schedule not configured, slot taken and verification failed. Responsive by container width (280 to 1100 px),
+  44 px targets, `prefers-reduced-motion`, radio groups with arrow keys, live regions.
+- Host events: `vitrina-booking:done` on the element (bubbles) with
+  `{ display_id, starts_at, ends_at, vehicle_id, vehicle_label }`, and the `onBooked` option.
+- `data-locale` (`es` | `en`), `data-theme` (`light` | `dark` | `auto`) and `data-accent` override the workspace's
+  appearance; changing `data-vehicle` on a mounted element points the block at the new car.
+
+One booking flow: the inline block is a second painter over the chat's own booking state machine, transport, keyring
+and Turnstile gate. What changed in the shared modules, all of it off unless the inline embed asks:
+
+- `booking-controller.ts`: optional `horizon` (one availability read for the whole horizon, from today, capped at 92
+  days; the server clamps to the workspace's horizon) and optional `getBookingContext()` (the two new body fields).
+  `openBooking({ reload })` can force a fresh read. Without these options the controller does what 0.31.3 did.
+- `transport.ts`: `bookAppointment` accepts `vehicleLabel` and `pageUrl` and sends them only when given. The chat
+  never gives them, so its request body is byte for byte the same.
+- `booking-store.ts`: the keyring reads `localStorage` on every use instead of once per instance. With the chat and
+  the inline block on one page (or two tabs) there are two writers of the same list, and a copy cached at first read
+  would write over the other's visit, losing the token that cancels it. With one writer nothing changes. The store
+  also tells the other surface on the same page when the visits change (`subscribe` / `notify`, a `CustomEvent` on
+  `window` with no token in it), so the chat's «Mis reservas» count and the inline «Mis visitas» count follow each
+  other without a reload. A store never hears itself: on a page with only the chat nothing listens to the signal and
+  the count is computed as before.
+- `i18n.ts`: the inline copy is a separate table (`INLINE_BOOKING_STRINGS`), so the chat's scripts do not carry it.
+
+Sizes (gzip -9): `loader.global.js` 80,612 B → 81,520 B (+908) and `tag.global.js` 82,447 B → 83,308 B (+861), the
+controller, transport and keyring additions; `booking.global.js` is new at 38,432 B (37.5 KB, budget 40 KB in
+`pnpm size`). The loader and tag budgets in `pnpm size` were already exceeded at 0.31.3 and are left as they were.
+The floating widget draws the same pixels and sends the same requests as 0.31.3 (compared on a demo page with both
+builds).
+
 ## 0.31.3
 
 **Lead form: links in the consent text, required choice questions announced, even chips on wide screens** (embed#64).
