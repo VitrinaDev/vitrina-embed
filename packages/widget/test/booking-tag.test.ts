@@ -218,6 +218,15 @@ describe('booking script', () => {
     expect(vb.style.getPropertyValue('--vb-accent')).toBe('#0057ff');
   });
 
+  it('sends data-vehicle as the page wrote it: a patente with a dot and a space reaches the server whole', async () => {
+    const el = block({ 'data-key': PK, 'data-vehicle': ' plate:zz.bb 13 ', 'data-vehicle-label': LABEL });
+    withCurrentScript(SCRIPT);
+    await load();
+    await settled(el);
+    expect(server.last('availability').url.searchParams.get('vehicle_id')).toBe('plate:zz.bb 13');
+    expect(server.last('availability').url.search).toContain('vehicle_id=plate%3Azz.bb+13');
+  });
+
   it('follows the car when a site swaps the attributes on a mounted element', async () => {
     const el = block({ 'data-key': PK, 'data-vehicle': VEHICLE, 'data-vehicle-label': LABEL });
     withCurrentScript(SCRIPT);

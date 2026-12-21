@@ -420,10 +420,11 @@ without the `#hash`), so the dealer sees which car and which page a visit came f
 resolved. Only the inline embed sends these two; the chat's booking is unchanged.
 
 Keys, references and URLs are sent whole or not at all, never shortened: the publishable key goes out exactly as
-given (it carries the allowed domains, so it is long and grows with each domain); a vehicle reference over 200
-characters, or with a space in it, is not sent and the visit is booked as one the server could not match to a car
-(title and page still sent); a page URL over 2000 characters is left out. Only the title is shortened, to 200
-characters.
+given (it carries the allowed domains, so it is long and grows with each domain); a vehicle reference is sent as the
+page wrote it, spaces, dots and dashes included (`plate:zz.bb 13` and `plate:ZZ-BB-13` are the same patente to the
+server), and one over 200 characters or with a tab or line break in it is not sent, so the visit is booked as one the
+server could not match to a car (title and page still sent); a page URL over 2000 characters is left out. Only the
+title is shortened, to 200 characters.
 
 **What the host page can read**
 
@@ -446,6 +447,8 @@ characters.
   with Cloudflare Turnstile on shows the challenge on the review step.
 - The visits a visitor books are kept on their device under `vtr:widget:<pk_>:bookings`, the same list the chat uses:
   a visit booked inline shows in the chat's «Mis reservas» and a visit booked in the chat shows in «Mis visitas».
+  With both on one page, a booking or a cancellation in one updates the other's count at once (a
+  `vitrina-bookings:changed` event on `window` between the two, with no token and no personal data in it).
 - When the workspace has no free hours, the block says so. If the chat widget is on the same page it also offers
   «Escríbenos y coordinamos tu visita», which opens the chat with a draft; without a chat that link is not shown.
 - The block follows the width of its **container**, from 280 px up (form fields go from one column to three), and

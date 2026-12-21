@@ -651,6 +651,111 @@ describe('one keyring with the chat', () => {
     expect(ring.map((r) => r.token).sort()).toEqual([CHAT_TOKEN, TOKEN].sort());
   });
 
+  // --- The two surfaces on ONE page -------------------------------------------
+  // A `storage` event only reaches other tabs. On the same page the keyring
+  // itself tells the other surface, so neither count waits for a reload.
+  const chatRoot = (): ShadowRoot => (document.querySelector('[data-vitrina-widget]') as HTMLElement).shadowRoot!;
+  const chatChip = (): HTMLElement => chatRoot().querySelector('.vtr-chip-visits') as HTMLElement;
+
+  async function bootChat(): Promise<ReturnType<typeof init>> {
+    const chat = init({ publicKey: PK, apiBaseUrl: BASE, locale: 'es' } as never);
+    chat.open();
+    await vi.waitFor(() => expect(chatRoot().querySelector('.vtr-chip-book')).not.toBeNull());
+    return chat;
+  }
+
+  /** Book through the CHAT's own overlay, as a visitor would. */
+  async function bookInChat(): Promise<void> {
+    const root = chatRoot();
+    (root.querySelector('.vtr-chip-book') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(root.querySelectorAll('.vtr-bk-day').length).toBeGreaterThan(0));
+    await vi.waitFor(() => expect(root.querySelector('.vtr-bk-count')).not.toBeNull());
+    const day = (): HTMLButtonElement | null => root.querySelector(`[data-bk-day="${DAY1}"]`);
+    if (!day()) {
+      // Tomorrow is in the next month: page forward once, as a visitor would.
+      (root.querySelector('.vtr-bk-navnext') as HTMLButtonElement).click();
+      await vi.waitFor(() => expect(day()).not.toBeNull());
+    }
+    day()!.click();
+    await vi.waitFor(() => expect(root.querySelectorAll('.vtr-bk-slot').length).toBe(3));
+    const free = [...root.querySelectorAll<HTMLButtonElement>('.vtr-bk-slot')].find((b) => !b.disabled)!;
+    free.click();
+    await vi.waitFor(() => expect(root.querySelector('.vtr-bk-form')).not.toBeNull());
+    typeInto(root.querySelector('input[type="text"].vtr-bk-input') as HTMLInputElement, 'Camila Fuentes');
+    typeInto(root.querySelector('input[type="tel"].vtr-bk-input') as HTMLInputElement, '+56 9 6543 2109');
+    check(root.querySelector('.vtr-bk-check') as HTMLInputElement, true);
+    (root.querySelector('.vtr-bk-primary') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(root.querySelector('.vtr-bk-step')!.textContent).toBe('Paso 4 de 4'));
+    (root.querySelector('.vtr-bk-primary') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(root.querySelector('.vtr-bk-code')).not.toBeNull());
+  }
+
+  it('same page, inline books: the chat chip counts it at once, and drops it when it is cancelled here', async () => {
+    const chat = await bootChat();
+    expect(chatChip().hidden).toBe(true);
+    const m = await mount();
+    await book(m);
+    // No reload, no `storage` event, no pointer over anything.
+    expect(chatChip().hidden).toBe(false);
+    expect(chatChip().textContent).toBe('Mis reservas · 1');
+
+    m.must<HTMLButtonElement>('.vb-aux .vb-actions .vb-link').click();
+    await vi.waitFor(() => expect(m.must('.vb').dataset.step).toBe('cancelar'));
+    m.must<HTMLButtonElement>('.vb-aux .vb-actions .vb-btn[data-variant="danger"]').click();
+    await vi.waitFor(() => expect(m.must('.vb').dataset.step).toBe('cancelado'));
+    // The visit stays on the ring as a receipt, but it is no longer upcoming on either surface.
+    expect(chatChip().hidden).toBe(false);
+    expect(chatChip().textContent).toBe('Mis reservas');
+    chat.destroy();
+  });
+
+  it('same page, the chat books: the inline link counts it at once', async () => {
+    const chat = await bootChat();
+    const m = await mount();
+    expect(m.must<HTMLElement>('.vb-foot').hidden).toBe(true);
+    await bookInChat();
+    expect(server.to('book')).toHaveLength(1);
+    expect(server.last('book').body).not.toHaveProperty('vehicle_label');
+    expect(server.last('book').body).not.toHaveProperty('page_url');
+    expect(m.must<HTMLElement>('.vb-foot').hidden).toBe(false);
+    expect(m.must('.vb-foot button').textContent).toBe('Mis visitas (1)');
+    chat.destroy();
+  });
+
+  it('a store never hears itself, hears only its own key, and the signal carries no token', async () => {
+    const seen: unknown[] = [];
+    const onEvent = (e: Event): void => void seen.push((e as CustomEvent).detail);
+    window.addEventListener('vitrina-bookings:changed', onEvent);
+    const mine = createBookingStore(PK);
+    const other = createBookingStore(PK);
+    const stranger = createBookingStore(FAKE_PK_600);
+    const heardByMine = vi.fn();
+    const heardByOther = vi.fn();
+    const heardByStranger = vi.fn();
+    const off = mine.subscribe(heardByMine);
+    other.subscribe(heardByOther);
+    stranger.subscribe(heardByStranger);
+
+    mine.add(chatVisit);
+    expect(heardByMine).not.toHaveBeenCalled(); // a page with one surface: a no-op
+    expect(heardByOther).toHaveBeenCalledTimes(1);
+    expect(heardByOther).toHaveBeenLastCalledWith({});
+    expect(heardByStranger).not.toHaveBeenCalled();
+
+    other.notify({ cancelled: 'A-7' });
+    expect(heardByMine).toHaveBeenLastCalledWith({ cancelled: 'A-7' });
+    off();
+    other.remove(CHAT_TOKEN);
+    expect(heardByMine).toHaveBeenCalledTimes(1);
+
+    window.removeEventListener('vitrina-bookings:changed', onEvent);
+    expect(seen).toHaveLength(3);
+    for (const detail of seen) {
+      expect(Object.keys(detail as object).sort().join()).toMatch(/^(cancelled,)?key,source$/);
+      expect(JSON.stringify(detail)).not.toContain('bkt_');
+    }
+  });
+
   it('recounts when another writer changes the ring', async () => {
     const m = await mount();
     expect(m.must<HTMLElement>('.vb-foot').hidden).toBe(true);
@@ -775,7 +880,7 @@ describe('a good guest on the host page', () => {
     }
     const m = mountOn(el);
     await m.handle.ready;
-    expect(added.map(([, type]) => type).sort()).toEqual(['focusin', 'pointerenter', 'storage']);
+    expect(added.map(([, type]) => type).sort()).toEqual(['focusin', 'pointerenter', 'storage', 'vitrina-bookings:changed']);
 
     m.handle.destroy();
     expect(el.shadowRoot!.childNodes.length).toBe(0);
@@ -950,23 +1055,39 @@ describe('credentials and identifiers travel whole', () => {
     expect(server.calls).toHaveLength(0);
   });
 
-  it('sends a vehicle reference whole up to the server limit, and none at all beyond it', async () => {
-    const atLimit = `veekls:${'a'.repeat(200 - 'veekls:'.length)}`;
-    expect(atLimit).toHaveLength(200);
-    const whole = await mount({ vehicleId: ` ${atLimit} ` });
-    expect(server.last('availability').url.searchParams.get('vehicle_id')).toBe(atLimit);
-    await book(whole);
-    expect(server.last('book').body!.vehicle_id).toBe(atLimit);
+  it.each([
+    ['a patente as people write it, with a dot and a space', 'plate:zz.bb 13'],
+    ['a patente with dashes', 'plate:ZZ-BB-13'],
+    ['a provider reference', 'veekls:680aa5b4ee7654137a594df5'],
+    ['exactly the server limit of 200 characters', `veekls:${'a'.repeat(193)}`],
+  ])('sends the vehicle reference untouched: %s', async (_name, reference) => {
+    expect(reference.length).toBeLessThanOrEqual(200);
+    const m = await mount({ vehicleId: `  ${reference}  ` });
+    // The server normalises a patente (spaces, dots, dashes, case); the embed sends what the page wrote.
+    expect(server.last('availability').url.searchParams.get('vehicle_id')).toBe(reference);
+    await book(m);
+    expect(server.last('book').body!.vehicle_id).toBe(reference);
+  });
 
-    // One character more cannot name a car: the visit is booked without a reference,
-    // with the title and the page, which is the server's own path for one it cannot resolve.
-    const over = await mount({ vehicleId: `${atLimit}a` });
+  it.each([
+    ['201 characters, one over the server limit', `veekls:${'a'.repeat(194)}`],
+    ['a tab inside', 'plate:ZZ\tBB13'],
+    ['a line break inside', 'plate:ZZBB\n13'],
+  ])('sends no reference at all rather than a repaired one: %s', async (_name, reference) => {
+    const m = await mount({ vehicleId: reference });
     expect(server.last('availability').url.searchParams.has('vehicle_id')).toBe(false);
-    await book(over, SLOT_B.startsAt);
+    await book(m);
+    // Booked without a car, with the title and the page: the server's own path for a reference it cannot match.
     expect(server.last('book').body).not.toHaveProperty('vehicle_id');
     expect(server.last('book').body).toMatchObject({ vehicle_label: LABEL, page_url: PAGE });
+  });
 
-    over.handle.setVehicle('plate:AB CD12', 'Con espacio');
+  it('setVehicle follows the same rule', async () => {
+    const m = await mount();
+    m.handle.setVehicle('plate:zz.bb 13', 'Con espacio');
+    await vi.waitFor(() => expect(server.to('availability')).toHaveLength(2));
+    expect(server.last('availability').url.searchParams.get('vehicle_id')).toBe('plate:zz.bb 13');
+    m.handle.setVehicle(`veekls:${'a'.repeat(194)}`, 'Demasiado larga');
     await vi.waitFor(() => expect(server.to('availability')).toHaveLength(3));
     expect(server.last('availability').url.searchParams.has('vehicle_id')).toBe(false);
   });

@@ -245,6 +245,14 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
   let generation = 0;
   /** Last server-resolved visit list, so the chip counts truth, not the ring. */
   let resolvedVisits: BookingVisitView[] | null = null;
+  // THE OTHER SURFACE ON THE PAGE (0.32.0: the chat next to the inline booking,
+  // one keyring). When it books or cancels, this controller's resolved list is
+  // out of date, so the chip counts the ring again, minus what is known not to
+  // be upcoming: the visits the other surface says it cancelled, and the ones
+  // this controller's own list already resolved as past or cancelled. Both
+  // stay empty/false on a page with one surface: a store never hears itself.
+  let changedElsewhere = false;
+  const cancelledElsewhere = new Set<string>();
 
   const today = new Date();
   let state: BookingViewState = {
@@ -282,14 +290,30 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
   function refreshChip(): void {
     if (destroyed) return;
     const ring = store.list();
-    const upcoming = resolvedVisits
-      ? resolvedVisits.filter((v) => v.upcoming).length
-      : ring.filter((r) => {
-          const at = Date.parse(r.startsAt);
-          return Number.isFinite(at) && at > Date.now();
-        }).length;
+    const settled = new Set<string>();
+    if (changedElsewhere && resolvedVisits) {
+      for (const visit of resolvedVisits) {
+        const token = visit.upcoming ? undefined : tokensByRef.get(visit.ref);
+        if (token) settled.add(token);
+      }
+    }
+    const upcoming =
+      resolvedVisits && !changedElsewhere
+        ? resolvedVisits.filter((v) => v.upcoming).length
+        : ring.filter((r) => {
+            if (settled.has(r.token) || cancelledElsewhere.has(r.displayId)) return false;
+            const at = Date.parse(r.startsAt);
+            return Number.isFinite(at) && at > Date.now();
+          }).length;
     deps.onChip({ hasBookings: ring.length > 0, upcoming });
   }
+
+  const stopListening = store.subscribe((change) => {
+    if (destroyed) return;
+    changedElsewhere = true;
+    if (change.cancelled) cancelledElsewhere.add(change.cancelled);
+    refreshChip();
+  });
 
   /** Next month is blocked when the agenda provably does not reach into it. */
   function computeNextBlocked(anchor: Date): boolean {
@@ -474,6 +498,9 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
     if (destroyed || gen !== generation) return;
     visits.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
     resolvedVisits = visits;
+    // The server has just been asked about every visit: nothing is hearsay now.
+    changedElsewhere = false;
+    cancelledElsewhere.clear();
     state.visits = visits;
     state.loading = false;
     render();
@@ -602,6 +629,7 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
     state.step = 'cancelado';
     render();
     refreshChip();
+    store.notify({ cancelled: updated.displayId });
   }
 
   const callbacks: BookingCallbacks = {
@@ -725,6 +753,7 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
     refreshChip,
     destroy(): void {
       destroyed = true;
+      stopListening();
       months.clear();
       tokensByRef.clear();
       state = { ...state, visits: [], target: null, booked: null, form: emptyForm() };

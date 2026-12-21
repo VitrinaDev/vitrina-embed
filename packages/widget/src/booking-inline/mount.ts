@@ -111,16 +111,28 @@ function label(value: unknown, max: number): string | null {
 }
 
 /**
- * A CREDENTIAL OR AN IDENTIFIER (the key, the car's reference): whole, or not
- * at all. A cut key is a different key and a cut reference is a different car,
- * so anything too long, or with a space or a control character inside, is
- * REFUSED (`null`), never shortened.
+ * AN IDENTIFIER (the car's reference): whole, or not at all. A cut reference is
+ * a different car, so one over the limit, or with a control character in it
+ * (a tab, a line break), is REFUSED (`null`), never shortened or repaired.
+ * Everything else goes out untouched: the server owns what a reference means
+ * (it reads «plate:zz.bb 13» and «plate:ZZ-BB-13» as the same patente), and the
+ * query string and the JSON body encode whatever it holds.
  */
 function whole(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;
   const text = value.trim();
-  if (text === '' || text.length > max || /[\s\u0000-\u001f\u007f]/.test(text)) return null;
+  if (text === '' || text.length > max || /[\u0000-\u001f\u007f]/.test(text)) return null;
   return text;
+}
+
+/**
+ * THE CREDENTIAL (the publishable key): as an identifier, and with no white
+ * space inside either. A key is one token in an `Authorization` header; one
+ * with a space in it was pasted wrong, and no part of it is worth sending.
+ */
+function credential(value: unknown, max: number): string | null {
+  const text = whole(value, max);
+  return text === null || /\s/.test(text) ? null : text;
 }
 
 /**
@@ -176,7 +188,7 @@ function mount(el: HTMLElement, options: MountBookingOptions): BookingHandle {
 
   // The key goes out exactly as given (trimmed), as the chat sends it: it is
   // also what names the shared keyring and the config cache in storage.
-  const publicKey = whole(options?.publicKey, MAX_KEY);
+  const publicKey = credential(options?.publicKey, MAX_KEY);
   const apiBaseUrl = validateHttpUrl(options?.apiBaseUrl)?.replace(/\/+$/, '') ?? null;
   if (!publicKey || !apiBaseUrl) {
     setState(el, 'unavailable');
