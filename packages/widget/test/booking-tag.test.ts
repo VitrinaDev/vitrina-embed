@@ -4,7 +4,7 @@
 // into the dealer's page.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { LABEL, PK, VEHICLE, installServer, type MockServer } from './booking-inline-helpers';
+import { FAKE_PK_215, FAKE_PK_600, LABEL, PK, VEHICLE, installServer, type MockServer } from './booking-inline-helpers';
 
 const SCRIPT = 'https://api.vitrinadev.com/booking.js';
 let server: MockServer;
@@ -87,6 +87,33 @@ describe('booking script', () => {
     await settled(own);
     await settled(inherited);
     expect(server.to('config').map((c) => c.headers.Authorization)).toEqual(['Bearer pk_element', 'Bearer pk_script']);
+  });
+
+  it('passes a key of real length whole, from the element, the script tag and the chat config', async () => {
+    const CHAT_KEY = `${FAKE_PK_600.slice(0, -1)}c`;
+    (window as unknown as { vitrinaChat: unknown }).vitrinaChat = { publicKey: CHAT_KEY };
+    const own = block({ 'data-key': ` ${FAKE_PK_600} ` });
+    const inherited = block();
+    withCurrentScript(SCRIPT, { 'data-key': FAKE_PK_215 });
+    await load();
+    await settled(own);
+    await settled(inherited);
+    expect(state(own)).toBe('ready');
+    expect(state(inherited)).toBe('ready');
+    const [first, second] = server.to('config');
+    expect(first!.headers.Authorization).toBe(`Bearer ${FAKE_PK_600}`);
+    expect(first!.url.searchParams.get('siteKey')).toBe(FAKE_PK_600);
+    expect(second!.headers.Authorization).toBe(`Bearer ${FAKE_PK_215}`);
+    expect(second!.url.searchParams.get('siteKey')).toBe(FAKE_PK_215);
+
+    vi.resetModules();
+    delete (window as { __vitrinaBookings?: unknown }).__vitrinaBookings;
+    const viaChat = block();
+    withCurrentScript(SCRIPT);
+    await load();
+    await settled(viaChat);
+    expect(server.last('config').headers.Authorization).toBe(`Bearer ${CHAT_KEY}`);
+    expect(server.last('config').url.searchParams.get('siteKey')).toBe(CHAT_KEY);
   });
 
   it('falls back to the chat key when neither the element nor the script names one', async () => {

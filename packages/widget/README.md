@@ -415,10 +415,15 @@ booking, and the server resolves it. Three forms:
   `veekls:680aa5b4ee7654137a594df5`;
 - `plate:<patente>`, e.g. `plate:ABCD12`.
 
-The booking also carries `vehicle_label` (the title, up to 200 characters) and `page_url` (the page it was booked
-from: http(s) only, without the `#hash`, up to 2000 characters), so the dealer sees which car and which page a visit
-came from even when the reference cannot be resolved. Only the inline embed sends these two; the chat's booking is
-unchanged.
+The booking also carries `vehicle_label` (the title) and `page_url` (the page it was booked from: http(s) only,
+without the `#hash`), so the dealer sees which car and which page a visit came from even when the reference cannot be
+resolved. Only the inline embed sends these two; the chat's booking is unchanged.
+
+Keys, references and URLs are sent whole or not at all, never shortened: the publishable key goes out exactly as
+given (it carries the allowed domains, so it is long and grows with each domain); a vehicle reference over 200
+characters, or with a space in it, is not sent and the visit is booked as one the server could not match to a car
+(title and page still sent); a page URL over 2000 characters is left out. Only the title is shortened, to 200
+characters.
 
 **What the host page can read**
 

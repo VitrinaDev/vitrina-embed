@@ -23,6 +23,8 @@ import {
   BASE,
   BOOKINGS_KEY,
   DAY1,
+  FAKE_PK_215,
+  FAKE_PK_600,
   DAY2,
   DAY3,
   HORIZON_DAYS,
@@ -420,7 +422,8 @@ describe('booking a visit', () => {
 
   it('keeps the form when the slot is taken under the visitor, and books the next hour', async () => {
     const m = await mount();
-    server.book = () => refusalRes(409, 'slot_taken');
+    // The real server answers a taken slot with HTTP 400 and `error.details.reason = "slot_taken"`.
+    server.book = () => refusalRes(400, 'slot_taken');
     await toSummary(m);
     // The agenda the visitor bounces back to shows the hour as taken.
     server.slots = [{ ...SLOT_A, available: false }, SLOT_TAKEN, SLOT_B, SLOT_C];
@@ -912,6 +915,82 @@ describe('a good guest on the host page', () => {
   });
 });
 
+describe('credentials and identifiers travel whole', () => {
+  it.each([
+    ['215 characters, a real key with its origins', FAKE_PK_215],
+    ['600 characters, a key with many domains', FAKE_PK_600],
+  ])('sends the publishable key uncut on every request (%s)', async (_name, key) => {
+    expect(key.length).toBeGreaterThan(200);
+    const m = await mount({ publicKey: `  ${key}\n` });
+    expect(m.el.getAttribute('data-vitrina-state')).toBe('ready');
+    await book(m);
+    const sent = [...server.to('config'), ...server.to('availability'), ...server.to('book')];
+    expect(sent).toHaveLength(3);
+    for (const call of sent) {
+      expect(call.headers.Authorization).toBe(`Bearer ${key}`);
+      expect(call.url.searchParams.get('siteKey')).toBe(key);
+    }
+    // The keyring and the config cache are the chat's own entries, named by the whole key.
+    expect(localStorage.getItem(`vtr:widget:${key}:bookings`)).toContain(TOKEN);
+    expect(localStorage.getItem(`vtr:widget:${key}:config`)).not.toBeNull();
+    expect(Object.keys(localStorage).every((k) => !k.startsWith('vtr:widget:') || k.includes(key))).toBe(true);
+
+    m.must<HTMLButtonElement>('.vb-aux .vb-actions .vb-link').click();
+    await vi.waitFor(() => expect(server.to('lookup')).toHaveLength(1));
+    expect(server.last('lookup').headers.Authorization).toBe(`Bearer ${key}`);
+    expect(server.last('lookup').url.searchParams.get('siteKey')).toBe(key);
+  });
+
+  it('refuses a key it would have to cut or repair, instead of sending part of it', async () => {
+    for (const key of [`pk_${'x'.repeat(9000)}`, `${FAKE_PK_215.slice(0, 100)} ${FAKE_PK_215.slice(100)}`]) {
+      const m = await mount({ publicKey: key });
+      expect(m.el.getAttribute('data-vitrina-state')).toBe('unavailable');
+      expect(m.el.shadowRoot).toBeNull();
+    }
+    expect(server.calls).toHaveLength(0);
+  });
+
+  it('sends a vehicle reference whole up to the server limit, and none at all beyond it', async () => {
+    const atLimit = `veekls:${'a'.repeat(200 - 'veekls:'.length)}`;
+    expect(atLimit).toHaveLength(200);
+    const whole = await mount({ vehicleId: ` ${atLimit} ` });
+    expect(server.last('availability').url.searchParams.get('vehicle_id')).toBe(atLimit);
+    await book(whole);
+    expect(server.last('book').body!.vehicle_id).toBe(atLimit);
+
+    // One character more cannot name a car: the visit is booked without a reference,
+    // with the title and the page, which is the server's own path for one it cannot resolve.
+    const over = await mount({ vehicleId: `${atLimit}a` });
+    expect(server.last('availability').url.searchParams.has('vehicle_id')).toBe(false);
+    await book(over, SLOT_B.startsAt);
+    expect(server.last('book').body).not.toHaveProperty('vehicle_id');
+    expect(server.last('book').body).toMatchObject({ vehicle_label: LABEL, page_url: PAGE });
+
+    over.handle.setVehicle('plate:AB CD12', 'Con espacio');
+    await vi.waitFor(() => expect(server.to('availability')).toHaveLength(3));
+    expect(server.last('availability').url.searchParams.has('vehicle_id')).toBe(false);
+  });
+
+  it('shortens only the title people read, to what the server stores', async () => {
+    const long = `Chevrolet Traverse 2020 ${'LT Premier AWD '.repeat(20)}`;
+    expect(long.length).toBeGreaterThan(200);
+    const m = await mount({ vehicleLabel: long });
+    await book(m);
+    const sent = String(server.last('book').body!.vehicle_label);
+    expect(sent.length).toBeLessThanOrEqual(200);
+    expect(long.startsWith(sent)).toBe(true);
+    expect(server.last('book').body!.vehicle_id).toBe(VEHICLE);
+  });
+
+  it('leaves the page out when its URL is over the limit, and still books', async () => {
+    setPageUrl(`https://autos.example.cl/autos/1?fbclid=${'x'.repeat(2100)}`);
+    const m = await mount();
+    await book(m);
+    expect(server.last('book').body).not.toHaveProperty('page_url');
+    expect(server.last('book').body).toMatchObject({ vehicle_id: VEHICLE, vehicle_label: LABEL });
+  });
+});
+
 describe('page_url', () => {
   it('is http(s) only, without the hash, and bounded', () => {
     expect(bookingPageUrl('https://a.cl/autos/1?x=1#fotos')).toBe('https://a.cl/autos/1?x=1');
@@ -920,8 +999,11 @@ describe('page_url', () => {
     expect(bookingPageUrl('file:///etc/passwd')).toBeNull();
     expect(bookingPageUrl('javascript:alert(1)')).toBeNull();
     expect(bookingPageUrl(null)).toBeNull();
-    const long = `https://a.cl/autos/1?q=${'x'.repeat(2100)}`;
-    expect(bookingPageUrl(long)).toBe('https://a.cl/autos/1');
+    // Over the server's limit it is left out, never trimmed: a shortened URL is another URL.
+    const atLimit = `https://a.cl/autos/1?q=${'x'.repeat(2000 - 'https://a.cl/autos/1?q='.length)}`;
+    expect(atLimit).toHaveLength(2000);
+    expect(bookingPageUrl(atLimit)).toBe(atLimit);
+    expect(bookingPageUrl(`${atLimit}x`)).toBeNull();
     expect(bookingPageUrl(`https://a.cl/${'x'.repeat(2100)}`)).toBeNull();
   });
 });

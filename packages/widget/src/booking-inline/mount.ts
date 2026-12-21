@@ -90,27 +90,49 @@ interface ChatApi {
   prefill?: (text: string) => void;
 }
 
+// The server's own limits for the booking body (vitrina-app, widget appointments).
 const MAX_LABEL = 200;
 const MAX_VEHICLE = 200;
 const MAX_PAGE_URL = 2000;
+// A `pk_` carries its allowed origins, so it grows with every domain (211 to
+// 215 characters with one or two, more with more). The bound only keeps a
+// pasted page out of a header; it is never a length to cut to.
+const MAX_KEY = 8192;
 const EVENT_DONE = 'vitrina-booking:done';
 
-function clean(value: unknown, max: number): string | null {
+/**
+ * TEXT FOR PEOPLE (the car's title): trimmed, and shortened to what the server
+ * stores. The only kind of value this file is allowed to shorten.
+ */
+function label(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;
   const text = value.trim();
-  return text === '' ? null : text.slice(0, max);
+  return text === '' ? null : text.slice(0, max).trim();
 }
 
-/** The page the visit is booked from: http(s) only, no hash, bounded. */
+/**
+ * A CREDENTIAL OR AN IDENTIFIER (the key, the car's reference): whole, or not
+ * at all. A cut key is a different key and a cut reference is a different car,
+ * so anything too long, or with a space or a control character inside, is
+ * REFUSED (`null`), never shortened.
+ */
+function whole(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (text === '' || text.length > max || /[\s\u0000-\u001f\u007f]/.test(text)) return null;
+  return text;
+}
+
+/**
+ * The page the visit is booked from: http(s) only, without the hash. A URL over
+ * the server's limit is left out, never trimmed: a shortened URL is another URL.
+ */
 export function bookingPageUrl(href: string | null | undefined): string | null {
   const valid = validateHttpUrl(href);
   if (!valid) return null;
   try {
     const url = new URL(valid);
     url.hash = '';
-    if (url.href.length <= MAX_PAGE_URL) return url.href;
-    // A tracking-laden query can run to kilobytes; the page itself is what matters.
-    url.search = '';
     return url.href.length <= MAX_PAGE_URL ? url.href : null;
   } catch {
     return null;
@@ -152,7 +174,9 @@ function mount(el: HTMLElement, options: MountBookingOptions): BookingHandle {
   const existing = registry.get(el);
   if (existing) return existing;
 
-  const publicKey = clean(options?.publicKey, 200);
+  // The key goes out exactly as given (trimmed), as the chat sends it: it is
+  // also what names the shared keyring and the config cache in storage.
+  const publicKey = whole(options?.publicKey, MAX_KEY);
   const apiBaseUrl = validateHttpUrl(options?.apiBaseUrl)?.replace(/\/+$/, '') ?? null;
   if (!publicKey || !apiBaseUrl) {
     setState(el, 'unavailable');
@@ -161,8 +185,11 @@ function mount(el: HTMLElement, options: MountBookingOptions): BookingHandle {
 
   const themeOption: BookingTheme =
     typeof options.theme === 'string' ? { mode: options.theme } : (options.theme ?? {});
-  let vehicleId = clean(options.vehicleId, MAX_VEHICLE);
-  let vehicleLabel = clean(options.vehicleLabel, MAX_LABEL);
+  // A reference longer than the server takes cannot name a car: the visit is
+  // then booked without one, with the title and the page (the server's own
+  // path for a reference that does not resolve).
+  let vehicleId = whole(options.vehicleId, MAX_VEHICLE);
+  let vehicleLabel = label(options.vehicleLabel, MAX_LABEL);
   let locale: WidgetLocale = options.locale === 'en' || options.locale === 'es' ? options.locale : 'es';
 
   let destroyed = false;
@@ -407,11 +434,11 @@ function mount(el: HTMLElement, options: MountBookingOptions): BookingHandle {
 
   const handle: BookingHandle = {
     ready,
-    setVehicle(id: string | null, label?: string | null): void {
+    setVehicle(id: string | null, title?: string | null): void {
       if (destroyed) return;
-      vehicleId = clean(id, MAX_VEHICLE);
+      vehicleId = whole(id, MAX_VEHICLE);
       // Another car never keeps the previous car's title.
-      vehicleLabel = clean(label, MAX_LABEL);
+      vehicleLabel = label(title, MAX_LABEL);
       cancelAfterLoad = null;
       view?.refresh();
       // Availability is per car: read it again, and start the flow over.

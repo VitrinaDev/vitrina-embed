@@ -6,7 +6,19 @@
 import { vi, type Mock } from 'vitest';
 
 export const BASE = 'https://api.example.com/api/v1';
-export const PK = 'pk_test_inline';
+/**
+ * A made-up publishable key of a REAL key's length. A `pk_` carries its allowed
+ * origins, so real ones run to 211 to 215 characters and grow with each domain.
+ * Every suite here uses one that long: a short fake key is how a cut at 200
+ * characters once passed every test and broke every real install.
+ */
+export function fakePublishableKey(length: number): string {
+  const body = 'fixture.not.a.real.key.autos.example.cl.';
+  return `pk_test_${body.repeat(Math.ceil(length / body.length))}`.slice(0, length - 1) + 'z';
+}
+export const FAKE_PK_215 = fakePublishableKey(215);
+export const FAKE_PK_600 = fakePublishableKey(600);
+export const PK = FAKE_PK_215;
 export const TZ = 'America/Santiago';
 export const TOKEN = 'bkt_zzzzyyyyxxxxwwwwvvvvuuuuttttssss';
 export const BOOKINGS_KEY = `vtr:widget:${PK}:bookings`;
