@@ -88,6 +88,7 @@ function optionsFor(el: Element, publicKey: string, apiBaseUrl: string): MountBo
     apiBaseUrl,
     vehicleId: attr(el, 'data-vehicle'),
     vehicleLabel: attr(el, 'data-vehicle-label'),
+    contact: { whatsapp: attr(el, 'data-whatsapp'), phone: attr(el, 'data-phone') },
     ...(locale === 'es' || locale === 'en' ? { locale } : {}),
     theme: {
       ...(mode === 'light' || mode === 'dark' || mode === 'auto' ? { mode } : {}),

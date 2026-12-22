@@ -162,7 +162,7 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
   padding: 28px 24px; border: 1px dashed var(--vb-border); border-radius: var(--vb-r-card);
 }
 /* A dead end keeps its own height: the reserve is for the picker that replaces a skeleton. */
-.vb[data-mode="failed"] .vb-stage, .vb[data-mode="empty"] .vb-stage, .vb[data-mode="notConfigured"] .vb-stage { min-height: 0; }
+.vb[data-mode="failed"] .vb-stage, .vb[data-mode="empty"] .vb-stage, .vb[data-mode="notConfigured"] .vb-stage, .vb[data-mode="coordination"] .vb-stage { min-height: 0; }
 .vb-state-icon {
   width: 40px; height: 40px; border-radius: 999px; background: var(--vb-fill); color: var(--vb-muted);
   display: grid; place-items: center; margin-bottom: 6px;
@@ -238,6 +238,7 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
   font-size: 14px; font-weight: 500; text-align: start;
   text-decoration: underline; text-decoration-color: var(--vb-border-strong); text-underline-offset: 3px;
 }
+a.vb-link { display: inline-flex; align-items: center; }
 .vb-link:hover { text-decoration-color: currentColor; }
 .vb-link[data-quiet] { color: var(--vb-muted); font-weight: 400; }
 .vb-foot { display: flex; margin-top: -8px; }

@@ -231,6 +231,7 @@ const BOOK_FAILURE_REASONS: readonly string[] = [
   'invalid_token',
   'timeout_or_duplicate',
   'outage',
+  'coordination_required',
 ];
 
 /** Pull `error.details.reason` out of a refusal body, or undefined. */
@@ -1000,6 +1001,7 @@ export class VitrinaTransport {
     if (typeof horizonEnd === 'string') out.horizonEnd = horizonEnd;
     const days = raw.bookingHorizonDays ?? raw.booking_horizon_days;
     if (typeof days === 'number' && Number.isFinite(days)) out.bookingHorizonDays = days;
+    if (typeof raw.reason === 'string') out.reason = raw.reason;
     return { ok: true, data: out };
   }
 
