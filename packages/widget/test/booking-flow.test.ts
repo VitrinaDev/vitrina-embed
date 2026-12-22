@@ -565,6 +565,28 @@ describe('slot taken mid-form', () => {
     w.destroy();
   });
 
+  it('sends the visitor back to choose another hour when the day was closed meanwhile', async () => {
+    const w = await boot();
+    await openAgenda();
+    await fillForm();
+    must<HTMLButtonElement>('.vtr-bk-primary').click();
+    await vi.waitFor(() => expect(must('.vtr-bk-step').textContent).toBe('Paso 4 de 4'));
+
+    // The dealer closed the day (or cut its hours) after the page read them.
+    bookResponse = () => errorRes(400, { error: { details: { reason: 'blocked' } } });
+    monthSlots = (ym) => agendaMonth(ym, ['10:00', '10:30']);
+
+    must<HTMLButtonElement>('.vtr-bk-primary').click();
+    await vi.waitFor(() => expect(must('.vtr-bk-step').textContent).toBe('Paso 2 de 4'));
+    expect(must('.vtr-bk-error').textContent).toBe('Esa hora ya no está disponible. Elige otra.');
+    await vi.waitFor(() => expect(slotButton('10:00').disabled).toBe(true));
+
+    slotButton('11:00').click();
+    await vi.waitFor(() => expect(q('.vtr-bk-form')).not.toBeNull());
+    expect(must<HTMLInputElement>('input[type="text"].vtr-bk-input').value).toBe('Camila Fuentes');
+    w.destroy();
+  });
+
   it('says something different when it is the CAR that is taken', async () => {
     const w = await boot({ vehicleId: 'veh_9' });
     await openAgenda();

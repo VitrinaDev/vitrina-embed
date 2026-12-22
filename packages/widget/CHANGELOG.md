@@ -1,5 +1,15 @@
 # @vitrina/widget
 
+## 0.32.2
+
+**An hour the business closed says so** (vitrina-app#13234). Patch; no change for whoever installs it.
+
+- When the API refuses a booking with `blocked` (the day was closed, or its hours changed, after the page read them),
+  the visitor goes back to the hours, read again, with «Esa hora ya no está disponible. Elige otra.» («That time is no
+  longer available. Pick another.») and the form as they left it. Before, they stayed on the summary with «No pudimos
+  agendar. Reintenta.», and retrying the same hour failed again.
+- Dealer booking (panel and `booking.js`) and clinic booking.
+
 ## 0.32.0
 
 **Inline booking: the visit scheduler inside a car's page** (`booking.js`, `mountBooking`). Minor. Dealers with their

@@ -317,6 +317,8 @@ export interface WidgetStrings {
   bookAgainCta: string;
   /** Refusal copy, one line per machine-readable reason. */
   errSlotTaken: string;
+  /** The API refused the hour (`blocked`): the day closed, or its hours changed, after the page read them. */
+  errHourClosed: string;
   errVehicleTaken: string;
   errNotConfigured: string;
   errBookingGeneric: string;
@@ -630,6 +632,7 @@ export const STRINGS: Record<WidgetLocale, WidgetStrings> = {
     cancelledNote: 'Liberamos la hora.',
     bookAgainCta: 'Volver a agendar',
     errSlotTaken: 'Esa hora se acaba de tomar.',
+    errHourClosed: 'Esa hora ya no está disponible. Elige otra.',
     errVehicleTaken: 'Ese auto ya está reservado a esa hora.',
     errNotConfigured: 'La agenda no está disponible ahora.',
     errBookingGeneric: 'No pudimos agendar. Reintenta.',
@@ -926,6 +929,7 @@ export const STRINGS: Record<WidgetLocale, WidgetStrings> = {
     cancelledNote: 'We released the time.',
     bookAgainCta: 'Book again',
     errSlotTaken: 'That time was just taken.',
+    errHourClosed: 'That time is no longer available. Pick another.',
     errVehicleTaken: 'That car is already booked at that time.',
     errNotConfigured: 'The calendar is not available right now.',
     errBookingGeneric: 'We could not book. Retry.',
