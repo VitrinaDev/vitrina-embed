@@ -284,6 +284,9 @@ export interface WidgetStrings {
   coordinateDraftVehicle: string;
   /** The coordination line when the page gives the visitor nothing to click. */
   coordinateNoPath: string;
+  /** The coordination line when the page's only path is WhatsApp / a phone. */
+  coordinateMessageWhatsapp: string;
+  coordinateMessagePhone: string;
   coordinateWhatsappCta: string;
   /** "{phone}" is the dealership's number. */
   coordinatePhoneCta: string;
@@ -612,6 +615,8 @@ export const STRINGS: Record<WidgetLocale, WidgetStrings> = {
     coordinateDraftVehicle:
       'Hola, quiero coordinar una visita para ver el {vehicle}. Mi nombre y teléfono son: ',
     coordinateNoPath: 'La visita a este auto se coordina directamente con la automotora.',
+    coordinateMessageWhatsapp: 'Coordinamos la visita contigo: escríbenos por WhatsApp y te confirmamos día y hora.',
+    coordinateMessagePhone: 'Coordinamos la visita contigo: llámanos y te confirmamos día y hora.',
     coordinateWhatsappCta: 'Escribir por WhatsApp',
     coordinatePhoneCta: 'Llamar al {phone}',
     otherDeviceQ: '¿Reservaste en otro dispositivo? Escríbenos por acá y lo vemos contigo',
@@ -917,6 +922,8 @@ export const STRINGS: Record<WidgetLocale, WidgetStrings> = {
     coordinateDraftVehicle:
       'Hi, I want to arrange a visit to see the {vehicle}. My name and phone number are: ',
     coordinateNoPath: 'The visit to this car is arranged directly with the dealership.',
+    coordinateMessageWhatsapp: 'We will arrange the visit with you: message us on WhatsApp and we will confirm the day and time.',
+    coordinateMessagePhone: 'We will arrange the visit with you: call us and we will confirm the day and time.',
     coordinateWhatsappCta: 'Message us on WhatsApp',
     coordinatePhoneCta: 'Call {phone}',
     otherDeviceQ: 'Booked on another device? Message us here and we will sort it out with you',

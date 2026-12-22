@@ -522,22 +522,33 @@ export function createInlineView(opts: InlineViewOptions): InlineView {
     if (mode === 'coordination') {
       const icon = h('div', 'vb-state-icon');
       icon.appendChild(calendarIcon());
-      // The message asks for a name and phone: only say that when there is a
-      // way to leave them. With nothing to click, promise nothing clickable.
-      const hasPath = chat || contact.whatsappHref !== null || contact.phone !== null;
-      const message = h('div', 'vb-state-title', t(hasPath ? 'coordinateMessage' : 'coordinateNoPath'));
+      // The sentence names the path the page really has: a chat takes a name and
+      // phone; a WhatsApp number or a phone cannot, so they say what to do.
+      const key = chat
+        ? 'coordinateMessage'
+        : contact.whatsappHref
+          ? 'coordinateMessageWhatsapp'
+          : contact.phone
+            ? 'coordinateMessagePhone'
+            : 'coordinateNoPath';
+      const message = h('div', 'vb-state-title', t(key));
       statePanel.replaceChildren(icon, message);
       // Always something to click: the chat when the page has one, else the
       // dealership's WhatsApp, else its phone. The phone is also shown when it
       // is the only path, as a tel: link the visitor can read and tap.
       const actions = h('div', 'vb-state-actions');
+      actions.dataset.stack = '';
+      // The widget's own buttons: the first action primary, the others secondary.
+      const variant = (): string => (actions.childNodes.length === 0 ? 'primary' : 'ghost');
       if (chat) {
-        const write = button('vb-link', t('coordinateCta'));
+        const write = button('vb-btn', t('coordinateCta'));
+        write.dataset.variant = variant();
         write.dataset.act = 'coordinate';
         actions.appendChild(write);
       }
       if (contact.whatsappHref) {
-        const wa = h('a', 'vb-link', t('coordinateWhatsappCta')) as HTMLAnchorElement;
+        const wa = h('a', 'vb-btn', t('coordinateWhatsappCta')) as HTMLAnchorElement;
+        wa.dataset.variant = variant();
         wa.href = contact.whatsappHref;
         wa.target = '_blank';
         wa.rel = 'noopener noreferrer';
@@ -545,7 +556,8 @@ export function createInlineView(opts: InlineViewOptions): InlineView {
         actions.appendChild(wa);
       }
       if (contact.phone) {
-        const call = h('a', 'vb-link', t('coordinatePhoneCta').replace('{phone}', contact.phone)) as HTMLAnchorElement;
+        const call = h('a', 'vb-btn', t('coordinatePhoneCta').replace('{phone}', contact.phone)) as HTMLAnchorElement;
+        call.dataset.variant = variant();
         call.href = `tel:${contact.phone.replace(/[^\d+]/g, '')}`;
         call.dataset.act = 'coordinate-phone';
         actions.appendChild(call);

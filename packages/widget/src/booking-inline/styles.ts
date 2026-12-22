@@ -239,6 +239,8 @@ button { font: inherit; -webkit-tap-highlight-color: transparent; }
   text-decoration: underline; text-decoration-color: var(--vb-border-strong); text-underline-offset: 3px;
 }
 a.vb-link { display: inline-flex; align-items: center; }
+a.vb-btn { text-decoration: none; }
+.vb-state-actions[data-stack] { flex-direction: column; align-items: stretch; gap: 10px; }
 .vb-link:hover { text-decoration-color: currentColor; }
 .vb-link[data-quiet] { color: var(--vb-muted); font-weight: 400; }
 .vb-foot { display: flex; margin-top: -8px; }
@@ -280,6 +282,7 @@ a.vb-link { display: inline-flex; align-items: center; }
   .vb-field[data-wide] { grid-column: 1 / -1; }
   .vb-actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
   .vb-btn { min-width: 180px; }
+  .vb-state-actions[data-stack] { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .vb-day { width: 68px; }
 }
 @container vb (min-width: 840px) {
