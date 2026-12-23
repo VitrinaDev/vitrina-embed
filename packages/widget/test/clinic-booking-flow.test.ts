@@ -480,6 +480,28 @@ describe('clinic booking flow (vitrina-app#3707)', () => {
     expect(email.value).toBe('camila@example.cl');
   });
 
+  it('sends the patient back to the hours when the clinic closed the day meanwhile', async () => {
+    bookResponse = () =>
+      errorRes(409, { error: { code: 'CONFLICT', message: 'booking_failed', details: { code: 'blocked' } } });
+    await boot();
+    await pickToCalendar(SVC_EVAL, PRO_ANA);
+    await pickHour('10:00');
+    fillDetails();
+    await vi.waitFor(() => expect(must('.vtr-bk-step').textContent).toBe('Paso 6 de 6'));
+    const reads = availabilityQueries.length;
+    must<HTMLButtonElement>('.vtr-bk-primary').click();
+
+    await vi.waitFor(() => expect(shadowOf().querySelector('.vtr-booking')?.getAttribute('data-step')).toBe('hora'));
+    await vi.waitFor(() =>
+      expect(must('.vtr-bk-error').textContent).toBe('Esa hora ya no está disponible. Elige otra.'),
+    );
+    await vi.waitFor(() => expect(availabilityQueries.length).toBeGreaterThan(reads));
+
+    bookResponse = (body) => bookedFor(body);
+    await clickSlot('10:00');
+    expect(inputs()[0].value).toBe('Camila Fuentes');
+  });
+
   it('shows the deposit and the transfer accounts, and no pay button without a checkout link', async () => {
     bookResponse = (body) => bookedFor(body, true);
     await boot();

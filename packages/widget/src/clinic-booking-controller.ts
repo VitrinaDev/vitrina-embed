@@ -941,12 +941,13 @@ export function createClinicBookingController(
       return;
     }
 
-    // Slot taken while the patient typed: back to the hours, form kept, the
-    // grid re-read so the hour that went is gone.
-    if (res.reason === 'slot_taken') {
+    // Slot taken, or the day closed, while the patient typed: back to the
+    // hours, form kept, the grid re-read so the hour that went is gone.
+    if (res.reason === 'slot_taken' || res.reason === 'blocked') {
+      const hourGone = res.reason === 'blocked' ? 'errHourClosed' : 'errSlotTaken';
       state.selectedSlot = null;
       state.step = 'hora';
-      state.error = 'errSlotTaken';
+      state.error = hourGone;
       render();
       months.delete(monthKeyOf(state.monthAnchor));
       dayHours.clear();
@@ -954,7 +955,7 @@ export function createClinicBookingController(
       await loadMonth(state.monthAnchor, true);
       if (destroyed) return;
       state.step = 'hora';
-      state.error = 'errSlotTaken';
+      state.error = hourGone;
       render();
       return;
     }

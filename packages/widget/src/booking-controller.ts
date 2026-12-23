@@ -565,19 +565,27 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
     // server's English sentence. The form is preserved in every branch: losing
     // what someone just typed because a stranger booked first is not an error
     // message, it is a second failure.
-    if (res.reason === 'slot_taken' || res.reason === 'vehicle_taken') {
-      state.error = res.reason === 'slot_taken' ? 'errSlotTaken' : 'errVehicleTaken';
+    const hourGone =
+      res.reason === 'slot_taken'
+        ? 'errSlotTaken'
+        : res.reason === 'vehicle_taken'
+          ? 'errVehicleTaken'
+          : res.reason === 'blocked'
+            ? 'errHourClosed'
+            : null;
+    if (hourGone) {
+      state.error = hourGone;
       state.selectedSlot = null;
       state.step = 'hora';
       render();
-      // Refetch: the grid the visitor is bouncing back to must show the hour
-      // that was just taken as taken.
+      // Refetch: the grid the visitor is bouncing back to must not offer the
+      // hour that was just refused.
       const anchor = state.monthAnchor;
       await loadMonth(anchor, true);
       if (destroyed) return;
       if (state.selectedDay) state.daySlots = slotsForDay(state.selectedDay);
       state.step = 'hora';
-      state.error = res.reason === 'slot_taken' ? 'errSlotTaken' : 'errVehicleTaken';
+      state.error = hourGone;
       render();
       return;
     }
