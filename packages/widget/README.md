@@ -406,6 +406,18 @@ shows the visit's code (`A-<n>`) with «Cancelar visita» and «Agendar otra»; 
 | `data-locale` | element | `es` or `en`. Default: the workspace's language. |
 | `data-theme` | element | `light`, `dark` or `auto` (default). `auto` reads the background the block sits on. |
 | `data-accent` | element | A CSS colour for the selected day, the selected hour and the main button. Default: the workspace's accent. |
+| `data-whatsapp` | element | The dealership's WhatsApp number (digits, with or without `+` and spaces). Optional; read only on a car whose visit the team arranges (see below). Falls back to the WhatsApp number in the workspace's public config. |
+| `data-phone` | element | The dealership's phone, shown as a `tel:` link. Optional; same case as `data-whatsapp`. |
+
+**A car whose visit the team arranges.** When the server answers a car with no hours and `reason:
+'coordination_required'`, the block draws no calendar: it says «Coordinamos la visita contigo: déjanos tu nombre y
+teléfono y te confirmamos día y hora.» and offers a way to do that — the chat button when the page has the chat widget;
+otherwise «Escribir por WhatsApp» (wa.me, with a message naming the car) and «Llamar al {phone}». **A page without the
+chat should set `data-whatsapp` or `data-phone`** (the public workspace config carries a WhatsApp number only when the
+dealer set one in the sidebar config, and never a phone or email). Why: the block is the only thing the visitor
+sees on that page, so without any of those there is nothing to click, and the block then says only «La visita a este
+auto se coordina directamente con la automotora.» — it does not ask for a name and phone it cannot receive. Every other
+empty calendar is unchanged.
 
 **The vehicle reference** is opaque to the embed: it is sent as `vehicle_id` when reading availability and when
 booking, and the server resolves it. Three forms:

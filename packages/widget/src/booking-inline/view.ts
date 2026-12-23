@@ -32,6 +32,11 @@ export interface InlineViewOptions {
   getVehicleLabel(): string | null;
   /** Whether a chat widget is on the page to hand the visitor to. */
   hasChat(): boolean;
+  /**
+   * The coordination state's contact paths besides the chat: a wa.me link with
+   * the car-naming draft, and the dealership's phone. Both null ⇒ the message alone.
+   */
+  getCoordinationContact(): { whatsappHref: string | null; phone: string | null };
   onOpenVisits(): void;
   onBackToAgenda(): void;
   /** «Cancelar visita» on the confirmation. */
@@ -49,7 +54,7 @@ export interface InlineView {
 }
 
 type Screen = 'picker' | 'resumen' | 'ok' | 'mis' | 'cancelar' | 'cancelado';
-type PickerMode = 'skeleton' | 'ready' | 'failed' | 'notConfigured' | 'empty';
+type PickerMode = 'skeleton' | 'ready' | 'failed' | 'notConfigured' | 'empty' | 'coordination';
 
 const INTL_LOCALE: Record<WidgetLocale, string> = { es: 'es-CL', en: 'en-US' };
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -506,11 +511,58 @@ export function createInlineView(opts: InlineViewOptions): InlineView {
   // --- Dead ends -------------------------------------------------------------
   function paintPanel(mode: PickerMode): void {
     const chat = opts.hasChat();
-    const sig = `${mode}|${locale()}|${chat ? 1 : 0}`;
+    const contact = opts.getCoordinationContact();
+    const sig = `${mode}|${locale()}|${chat ? 1 : 0}|${contact.whatsappHref ?? ''}|${contact.phone ?? ''}`;
     if (sig === panelSig) return;
     panelSig = sig;
     if (mode === 'ready' || mode === 'skeleton') {
       statePanel.replaceChildren();
+      return;
+    }
+    if (mode === 'coordination') {
+      const icon = h('div', 'vb-state-icon');
+      icon.appendChild(calendarIcon());
+      // The sentence names the path the page really has: a chat takes a name and
+      // phone; a WhatsApp number or a phone cannot, so they say what to do.
+      const key = chat
+        ? 'coordinateMessage'
+        : contact.whatsappHref
+          ? 'coordinateMessageWhatsapp'
+          : contact.phone
+            ? 'coordinateMessagePhone'
+            : 'coordinateNoPath';
+      const message = h('div', 'vb-state-title', t(key));
+      statePanel.replaceChildren(icon, message);
+      // Always something to click: the chat when the page has one, else the
+      // dealership's WhatsApp, else its phone. The phone is also shown when it
+      // is the only path, as a tel: link the visitor can read and tap.
+      const actions = h('div', 'vb-state-actions');
+      actions.dataset.stack = '';
+      // The widget's own buttons: the first action primary, the others secondary.
+      const variant = (): string => (actions.childNodes.length === 0 ? 'primary' : 'ghost');
+      if (chat) {
+        const write = button('vb-btn', t('coordinateCta'));
+        write.dataset.variant = variant();
+        write.dataset.act = 'coordinate';
+        actions.appendChild(write);
+      }
+      if (contact.whatsappHref) {
+        const wa = h('a', 'vb-btn', t('coordinateWhatsappCta')) as HTMLAnchorElement;
+        wa.dataset.variant = variant();
+        wa.href = contact.whatsappHref;
+        wa.target = '_blank';
+        wa.rel = 'noopener noreferrer';
+        wa.dataset.act = 'coordinate-whatsapp';
+        actions.appendChild(wa);
+      }
+      if (contact.phone) {
+        const call = h('a', 'vb-btn', t('coordinatePhoneCta').replace('{phone}', contact.phone)) as HTMLAnchorElement;
+        call.dataset.variant = variant();
+        call.href = `tel:${contact.phone.replace(/[^\d+]/g, '')}`;
+        call.dataset.act = 'coordinate-phone';
+        actions.appendChild(call);
+      }
+      if (actions.childNodes.length > 0) statePanel.appendChild(actions);
       return;
     }
     const failed = mode === 'failed';
@@ -627,6 +679,7 @@ export function createInlineView(opts: InlineViewOptions): InlineView {
     if (state.error === 'loadFailed') return 'failed';
     if (state.configured === false) return 'notConfigured';
     if (state.horizonDays === undefined) return 'skeleton';
+    if (state.coordinationRequired) return 'coordination';
     return days.some((d) => (state.dayCounts[d] ?? 0) > 0) ? 'ready' : 'empty';
   }
 
@@ -923,7 +976,9 @@ export function createInlineView(opts: InlineViewOptions): InlineView {
     if (screen === 'picker') paintPicker(state);
     else paintAux(state, screen);
     // The intro invites a choice: over a receipt, or where there is nothing to choose, it is noise.
-    intro.hidden = screen !== 'picker' || vb.dataset.mode === 'empty' || vb.dataset.mode === 'notConfigured';
+    intro.hidden = screen !== 'picker' || vb.dataset.mode === 'empty' ||
+      vb.dataset.mode === 'notConfigured' ||
+      vb.dataset.mode === 'coordination';
     pickerScreen.hidden = screen !== 'picker';
     auxScreen.hidden = screen === 'picker';
     if (lastScreen !== null && screen !== lastScreen) afterScreenChange(state, screen, hadFocus);
@@ -1011,6 +1066,8 @@ export function createInlineView(opts: InlineViewOptions): InlineView {
       callbacks.onRetry();
     } else if (act === 'chat') {
       callbacks.onChatFallback('writeUsDraft');
+    } else if (act === 'coordinate') {
+      callbacks.onChatFallback('coordinateDraft');
     }
   });
   on(visitsLink, 'click', () => opts.onOpenVisits());

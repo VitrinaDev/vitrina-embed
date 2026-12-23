@@ -115,6 +115,8 @@ export interface MockServer {
   configured: boolean;
   slots: WireSlot[];
   horizonEnd: string | null;
+  /** The answer's `reason`; `null` ⇒ the key is absent (an older server). */
+  reason: string | null;
   availabilityFails: boolean;
   book: (body: Record<string, unknown>) => Response;
   lookup: (token: string) => Response;
@@ -152,6 +154,7 @@ export function installServer(): MockServer {
     configured: true,
     slots: [SLOT_A, SLOT_TAKEN, SLOT_B, SLOT_C],
     horizonEnd: `${dayKey(HORIZON_DAYS - 1)}T18:00:00.000Z`,
+    reason: null,
     availabilityFails: false,
     book: (body) => {
       booked = appointment('A-42', String(body.starts_at), String(body.ends_at));
@@ -196,6 +199,7 @@ export function installServer(): MockServer {
       if (server.availabilityFails) return Promise.resolve(emptyRes(503));
       const body: Record<string, unknown> = { configured: server.configured, timezone: TZ, slots: server.slots };
       if (server.horizonEnd) body.horizon_end = server.horizonEnd;
+      if (server.reason) body.reason = server.reason;
       return Promise.resolve(jsonRes(200, body));
     }
     if (kind === 'book') return Promise.resolve(server.book(call.body ?? {}));
