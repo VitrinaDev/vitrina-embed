@@ -394,11 +394,6 @@ export function init(config: WidgetConfig): WidgetInstance {
   /** The clinic flow's controller, when this tenant is a clinic (#3707). */
   let clinicBooking: ClinicBookingController | null = null;
 
-  /**
-   * The booking flow the chip opens, chosen from the tenant's configuration:
-   * the clinic flow for a clinic with a live online-booking landing, the
-   * dealer's test-drive flow otherwise.
-   */
   /** The words a booking hand-off pre-types; the coordination draft names the car. */
   function draftText(draftKey: BookingDraftKey): string {
     const t = makeT(resolved.locale);
@@ -408,6 +403,11 @@ export function init(config: WidgetConfig): WidgetInstance {
     return t(draftKey);
   }
 
+  /**
+   * The booking flow the chip opens, chosen from the tenant's configuration:
+   * the clinic flow for a clinic with a live online-booking landing, the
+   * dealer's test-drive flow otherwise.
+   */
   function ensureBookingController(): BookingController {
     if (resolved.bookingFlow === 'clinic') {
       if (!clinicBooking) {

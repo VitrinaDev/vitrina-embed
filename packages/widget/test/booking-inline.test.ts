@@ -405,6 +405,21 @@ describe('the picker', () => {
       expect(m.q('.vb-state-actions')).toBeNull();
     });
 
+    it('NO CONTACT PATH: no chat, no data-whatsapp/data-phone and no workspace WhatsApp in the public config → the sentence alone, nothing to click', async () => {
+      server.slots = [];
+      server.reason = 'coordination_required';
+      // The public config carries only a WhatsApp number (no phone, e-mail or contact page): with none, there is no action to offer.
+      server.config = { bookingEnabled: true };
+      const m = await mount();
+      expect(m.must('.vb').dataset.mode).toBe('coordination');
+      expect(m.must('.vb-state-title').textContent).toBe(
+        'La visita a este auto se coordina directamente con la automotora.',
+      );
+      expect(m.q('.vb-state-actions')).toBeNull();
+      expect(m.q('[data-act="coordinate"]')).toBeNull();
+      expect(m.q('a[href]')).toBeNull();
+    });
+
     it('the no-path sentence has its English twin', async () => {
       server.slots = [];
       server.reason = 'coordination_required';
