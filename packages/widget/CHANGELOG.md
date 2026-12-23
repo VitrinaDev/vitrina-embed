@@ -10,6 +10,28 @@
   agendar. Reintenta.», and retrying the same hour failed again.
 - Dealer booking (panel and `booking.js`) and clinic booking.
 
+## 0.32.1
+
+**A car whose visit the team arranges shows a coordination message, not «no hours».** Patch. When the availability
+answer carries `reason: 'coordination_required'` with no hours (or a booking is refused with that same
+`details.reason`), the booking overlay and the inline block show «Coordinamos la visita contigo: déjanos tu nombre y
+teléfono y te confirmamos día y hora.» (English: «We will arrange the visit with you: leave us your name and phone
+number and we will confirm the day and time.») with a button that opens the chat with a message naming the car
+(«Hola, quiero coordinar una visita para ver el {vehicle}. Mi nombre y teléfono son: »). No calendar is drawn.
+
+- Without `reason` (an older server), or with any other value, every screen is exactly as before: the code keys on
+  `coordination_required` only, and only on an empty answer.
+- The inline block always offers a way to reach the dealership: the chat button when the page has a chat; else
+  «Escribir por WhatsApp» (wa.me with the same car-naming message) from `data-whatsapp` on the element, falling back to
+  the number in the workspace's public config (`whatsapp.number`, set in the sidebar config); and «Llamar al {phone}»
+  (a `tel:` link) from `data-phone`. The public config carries no phone or email, so a page with no chat and no
+  WhatsApp number in the workspace config gives `data-phone` / `data-whatsapp` (or `contact: { whatsapp, phone }` to
+  `mountBooking`). With none of them the block says only «La visita a este auto se coordina directamente con la
+  automotora.» (English: «The visit to this car is arranged directly with the dealership.»): it never asks for a name
+  and phone it cannot receive. A page without the chat should set `data-whatsapp` or `data-phone`.
+- New strings: `coordinateMessage`, `coordinateCta`, `coordinateDraft`, `coordinateDraftVehicle`, `coordinateNoPath`,
+  `coordinateWhatsappCta`, `coordinatePhoneCta` (es, en). New attributes: `data-whatsapp`, `data-phone`.
+
 ## 0.32.0
 
 **Inline booking: the visit scheduler inside a car's page** (`booking.js`, `mountBooking`). Minor. Dealers with their

@@ -19,7 +19,7 @@ import type {
   BookingViewState,
   BookingVisitView,
 } from './booking-ui';
-import { formatDayLong } from './booking-ui';
+import { formatDayLong, type BookingDraftKey } from './booking-ui';
 import type { AvailabilitySlot, VitrinaTransport } from './transport';
 import type { TurnstileGate } from './turnstile';
 import type { WidgetLocale } from './types';
@@ -41,7 +41,7 @@ export interface BookingControllerDeps {
   /** Chip visibility + the "Mis visitas · N" count. */
   onChip(info: { hasBookings: boolean; upcoming: number }): void;
   /** Close the overlay and hand the visitor to the chat with a draft. */
-  onChatFallback(draftKey: 'writeUsDraft' | 'otherDeviceDraft'): void;
+  onChatFallback(draftKey: BookingDraftKey): void;
   /** Close the overlay, leaving the transcript exactly where it was. */
   onClose(): void;
   /**
@@ -194,7 +194,11 @@ function slotTime(slot: AvailabilitySlot, timeZone: string | null): string {
 interface MonthEntry {
   slots: AvailabilitySlot[];
   counts: Record<string, number>;
+  /** The server said the team arranges this car's visit (no hours by design). */
+  coordinationRequired: boolean;
 }
+
+const COORDINATION_REASON = 'coordination_required';
 
 /** Horizon mode: today 00:00 → today + HORIZON_MAX_DAYS, ISO8601 with offset. */
 function horizonRange(timeZone: string | null): { from: string; to: string } {
@@ -327,6 +331,7 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
   function applyMonth(anchor: Date, entry: MonthEntry): void {
     state.monthAnchor = anchor;
     state.dayCounts = entry.counts;
+    state.coordinationRequired = entry.coordinationRequired;
     state.nextMonthBlocked = computeNextBlocked(anchor);
     // Only ever true for a month we have ALREADY fetched. The widget never
     // prefetches ahead to answer this — one extra call per month change is the
@@ -336,7 +341,7 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
     state.nextMonthHasSlots = !!next && Object.keys(next.counts).length > 0;
   }
 
-  function indexSlots(slots: AvailabilitySlot[]): MonthEntry {
+  function indexSlots(slots: AvailabilitySlot[], reason?: string): MonthEntry {
     const counts: Record<string, number> = {};
     for (const slot of slots) {
       // `available` ABSENT means the server answered available-only, so every
@@ -346,7 +351,10 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
       if (!day) continue;
       counts[day] = (counts[day] ?? 0) + 1;
     }
-    return { slots, counts };
+    // Only an EMPTY answer with the reason is the coordination state: a car
+    // that somehow has hours keeps its calendar.
+    const coordinationRequired = reason === COORDINATION_REASON && Object.keys(counts).length === 0;
+    return { slots, counts, coordinationRequired };
   }
 
   /**
@@ -414,7 +422,7 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
     }
     timezone = res.data.timezone ?? timezone;
     if (res.data.horizonEnd) horizonEnd = res.data.horizonEnd;
-    const entry = indexSlots(res.data.slots);
+    const entry = indexSlots(res.data.slots, res.data.reason);
     months.set(key, entry);
     applyMonth(anchor, entry);
     if (deps.horizon) applyHorizon(entry, res.data.configured);
@@ -578,6 +586,16 @@ export function createBookingController(deps: BookingControllerDeps): BookingCon
       if (state.selectedDay) state.daySlots = slotsForDay(state.selectedDay);
       state.step = 'hora';
       state.error = hourGone;
+      render();
+      return;
+    }
+    // The team arranges this car's visit: back to the first step, which now
+    // shows the coordination state with its contact button.
+    if (res.reason === COORDINATION_REASON) {
+      state.coordinationRequired = true;
+      state.selectedSlot = null;
+      state.step = 'fecha';
+      state.error = null;
       render();
       return;
     }

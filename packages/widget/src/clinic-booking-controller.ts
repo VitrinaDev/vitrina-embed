@@ -33,7 +33,7 @@ import type {
   BookingViewState,
   ClinicFlowView,
 } from './booking-ui';
-import { formatDayLong } from './booking-ui';
+import { formatDayLong, type BookingDraftKey } from './booking-ui';
 import type {
   ClinicAttribution,
   ClinicAvailableDays,
@@ -70,7 +70,7 @@ export interface ClinicBookingControllerDeps {
   /** The page the widget is on, for the draft's recovery link. */
   getReturnUrl(): string | null;
   onRender(state: BookingViewState): void;
-  onChatFallback(draftKey: 'writeUsDraft' | 'otherDeviceDraft'): void;
+  onChatFallback(draftKey: BookingDraftKey): void;
   onClose(): void;
   turnstile: TurnstileGate | null;
 }

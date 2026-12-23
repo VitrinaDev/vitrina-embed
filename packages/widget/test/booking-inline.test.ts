@@ -305,6 +305,148 @@ describe('the picker', () => {
     expect(chat.open).toHaveBeenCalledTimes(1);
   });
 
+  describe('a car whose visit the team arranges (reason coordination_required)', () => {
+    it('shows the coordination message and a chat button that names the car', async () => {
+      server.slots = [];
+      server.reason = 'coordination_required';
+      const chat = { open: vi.fn(), prefill: vi.fn() };
+      (window as unknown as { vitrinaChatInstance: unknown }).vitrinaChatInstance = chat;
+      const m = await mount();
+      expect(m.must('.vb').dataset.mode).toBe('coordination');
+      expect(m.must('.vb-state-title').textContent).toBe(
+        'Coordinamos la visita contigo: déjanos tu nombre y teléfono y te confirmamos día y hora.',
+      );
+      expect(m.must<HTMLElement>('.vb-intro').hidden).toBe(true);
+      expect(m.q('.vb-state-body')).toBeNull();
+      expect(m.must<HTMLElement>('[data-act="coordinate"]').className).toBe('vb-btn');
+      expect(m.must<HTMLElement>('[data-act="coordinate"]').dataset.variant).toBe('primary');
+      m.must<HTMLButtonElement>('[data-act="coordinate"]').click();
+      expect(chat.prefill).toHaveBeenCalledWith(expect.stringContaining(LABEL));
+      expect(chat.prefill.mock.calls[0]![0]).toMatch(/coordinar una visita/);
+    });
+
+    it('English twins for the WhatsApp-only and phone-only sentences', async () => {
+      server.slots = [];
+      server.reason = 'coordination_required';
+      const wa = await mount({ locale: 'en', contact: { whatsapp: '56951638117' } });
+      expect(wa.must('.vb-state-title').textContent).toBe(
+        'We will arrange the visit with you: message us on WhatsApp and we will confirm the day and time.',
+      );
+      const phone = await mount({ locale: 'en', contact: { phone: '22 345 6789' } });
+      expect(phone.must('.vb-state-title').textContent).toBe(
+        'We will arrange the visit with you: call us and we will confirm the day and time.',
+      );
+    });
+
+    it('speaks English', async () => {
+      server.slots = [];
+      server.reason = 'coordination_required';
+      (window as unknown as { vitrinaChatInstance: unknown }).vitrinaChatInstance = { open: vi.fn() };
+      const m = await mount({ locale: 'en' });
+      expect(m.must('.vb-state-title').textContent).toContain('leave us your name and phone number');
+      expect(m.must('[data-act="coordinate"]').textContent).toBe('Leave my details in the chat');
+    });
+
+    it('on a page with NO chat there is still something to click: the dealership WhatsApp from the page, naming the car', async () => {
+      server.slots = [];
+      server.reason = 'coordination_required';
+      const m = await mount({ contact: { whatsapp: '+56 9 5163 8117', phone: '+56 2 2345 6789' } });
+      const wa = m.must<HTMLAnchorElement>('[data-act="coordinate-whatsapp"]');
+      expect(wa.href).toContain('https://wa.me/56951638117?text=');
+      expect(decodeURIComponent(wa.href)).toContain(LABEL);
+      expect(wa.textContent).toBe('Escribir por WhatsApp');
+      // WhatsApp + phone, no chat: the WhatsApp sentence, both actions, real buttons (first primary, second secondary).
+      expect(m.must('.vb-state-title').textContent).toBe(
+        'Coordinamos la visita contigo: escríbenos por WhatsApp y te confirmamos día y hora.',
+      );
+      expect(wa.className).toBe('vb-btn');
+      expect(wa.dataset.variant).toBe('primary');
+      const call = m.must<HTMLAnchorElement>('[data-act="coordinate-phone"]');
+      expect(call.getAttribute('href')).toBe('tel:+56223456789');
+      expect(call.textContent).toBe('Llamar al +56 2 2345 6789');
+      expect(call.className).toBe('vb-btn');
+      expect(call.dataset.variant).toBe('ghost');
+      expect(m.q('[data-act="coordinate"]')).toBeNull();
+    });
+
+    it('falls back to the WhatsApp number of the public config, and to the phone alone when that is all there is', async () => {
+      server.slots = [];
+      server.reason = 'coordination_required';
+      server.config = { bookingEnabled: true, whatsapp: { number: '56951638117' } };
+      const fromConfig = await mount();
+      expect(fromConfig.must<HTMLAnchorElement>('[data-act="coordinate-whatsapp"]').href).toContain('wa.me/56951638117');
+
+      server.config = { bookingEnabled: true };
+      const phoneOnly = await mount({ contact: { phone: '22 345 6789' } });
+      expect(phoneOnly.q('[data-act="coordinate-whatsapp"]')).toBeNull();
+      expect(phoneOnly.must('[data-act="coordinate-phone"]').textContent).toBe('Llamar al 22 345 6789');
+      // Phone only: nowhere to leave a name, so the sentence says to call; the button is the primary one.
+      expect(phoneOnly.must('.vb-state-title').textContent).toBe(
+        'Coordinamos la visita contigo: llámanos y te confirmamos día y hora.',
+      );
+      expect(phoneOnly.must<HTMLElement>('[data-act="coordinate-phone"]').dataset.variant).toBe('primary');
+      // WhatsApp only (config number): the WhatsApp sentence.
+      expect(fromConfig.must('.vb-state-title').textContent).toBe(
+        'Coordinamos la visita contigo: escríbenos por WhatsApp y te confirmamos día y hora.',
+      );
+    });
+
+    it('ignores a page contact that is not a number', async () => {
+      server.slots = [];
+      server.reason = 'coordination_required';
+      const m = await mount({ contact: { whatsapp: 'hola', phone: 'abc' } });
+      expect(m.q('[data-act="coordinate-whatsapp"]')).toBeNull();
+      expect(m.q('[data-act="coordinate-phone"]')).toBeNull();
+      // Nothing to click: no «déjanos tu nombre y teléfono», nothing promised.
+      expect(m.must('.vb-state-title').textContent).toBe(
+        'La visita a este auto se coordina directamente con la automotora.',
+      );
+      expect(m.must('.vb-state-title').textContent).not.toMatch(/nombre|teléfono/i);
+      expect(m.q('.vb-state-actions')).toBeNull();
+    });
+
+    it('NO CONTACT PATH: no chat, no data-whatsapp/data-phone and no workspace WhatsApp in the public config → the sentence alone, nothing to click', async () => {
+      server.slots = [];
+      server.reason = 'coordination_required';
+      // The public config carries only a WhatsApp number (no phone, e-mail or contact page): with none, there is no action to offer.
+      server.config = { bookingEnabled: true };
+      const m = await mount();
+      expect(m.must('.vb').dataset.mode).toBe('coordination');
+      expect(m.must('.vb-state-title').textContent).toBe(
+        'La visita a este auto se coordina directamente con la automotora.',
+      );
+      expect(m.q('.vb-state-actions')).toBeNull();
+      expect(m.q('[data-act="coordinate"]')).toBeNull();
+      expect(m.q('a[href]')).toBeNull();
+    });
+
+    it('the no-path sentence has its English twin', async () => {
+      server.slots = [];
+      server.reason = 'coordination_required';
+      const m = await mount({ locale: 'en' });
+      expect(m.must('.vb-state-title').textContent).toBe(
+        'The visit to this car is arranged directly with the dealership.',
+      );
+    });
+
+    it('with no hours and any other reason, or none, stays the plain no-hours screen', async () => {
+      for (const reason of [null, 'something_else']) {
+        server.slots = [];
+        server.reason = reason;
+        const m = await mount();
+        expect(m.must('.vb').dataset.mode).toBe('empty');
+        expect(m.must('.vb-state-title').textContent).toBe('No quedan horas disponibles');
+        expect(m.q('[data-act="coordinate"]')).toBeNull();
+      }
+    });
+
+    it('a reason on an answer that still has hours changes nothing', async () => {
+      server.reason = 'coordination_required';
+      const m = await mount();
+      expect(m.must('.vb').dataset.mode).toBe('ready');
+    });
+  });
+
   it('has a screen for a tenant whose schedule is not configured', async () => {
     server.configured = false;
     server.slots = [];

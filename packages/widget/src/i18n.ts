@@ -277,6 +277,19 @@ export interface WidgetStrings {
   /** Low-tone escape hatch on an empty month → drops into the chat. */
   writeUsCta: string;
   writeUsDraft: string;
+  /** A car whose visit the team arranges: no calendar, a contact path instead. */
+  coordinateMessage: string;
+  coordinateCta: string;
+  coordinateDraft: string;
+  coordinateDraftVehicle: string;
+  /** The coordination line when the page gives the visitor nothing to click. */
+  coordinateNoPath: string;
+  /** The coordination line when the page's only path is WhatsApp / a phone. */
+  coordinateMessageWhatsapp: string;
+  coordinateMessagePhone: string;
+  coordinateWhatsappCta: string;
+  /** "{phone}" is the dealership's number. */
+  coordinatePhoneCta: string;
   /** Low-tone escape hatch on "Mis reservas" → drops into the chat. */
   otherDeviceQ: string;
   otherDeviceDraft: string;
@@ -597,6 +610,17 @@ export const STRINGS: Record<WidgetLocale, WidgetStrings> = {
     loadFailed: 'No pudimos cargar la agenda.',
     writeUsCta: 'Escríbenos y te avisamos apenas se abran horas',
     writeUsDraft: 'Hola, quiero reservar una hora. ¿Me avisan cuando haya disponibilidad?',
+    coordinateMessage:
+      'Coordinamos la visita contigo: déjanos tu nombre y teléfono y te confirmamos día y hora.',
+    coordinateCta: 'Dejar mis datos en el chat',
+    coordinateDraft: 'Hola, quiero coordinar una visita. Mi nombre y teléfono son: ',
+    coordinateDraftVehicle:
+      'Hola, quiero coordinar una visita para ver el {vehicle}. Mi nombre y teléfono son: ',
+    coordinateNoPath: 'La visita a este auto se coordina directamente con la automotora.',
+    coordinateMessageWhatsapp: 'Coordinamos la visita contigo: escríbenos por WhatsApp y te confirmamos día y hora.',
+    coordinateMessagePhone: 'Coordinamos la visita contigo: llámanos y te confirmamos día y hora.',
+    coordinateWhatsappCta: 'Escribir por WhatsApp',
+    coordinatePhoneCta: 'Llamar al {phone}',
     otherDeviceQ: '¿Reservaste en otro dispositivo? Escríbenos por acá y lo vemos contigo',
     otherDeviceDraft: 'Hola, reservé una hora desde otro dispositivo y quiero verla.',
     noTimesForDay: 'No quedan horas ese día.',
@@ -894,6 +918,17 @@ export const STRINGS: Record<WidgetLocale, WidgetStrings> = {
     loadFailed: 'We could not load the calendar.',
     writeUsCta: 'Message us and we will tell you as soon as times open up',
     writeUsDraft: 'Hi, I want to book a time. Can you let me know when times open up?',
+    coordinateMessage:
+      'We will arrange the visit with you: leave us your name and phone number and we will confirm the day and time.',
+    coordinateCta: 'Leave my details in the chat',
+    coordinateDraft: 'Hi, I want to arrange a visit. My name and phone number are: ',
+    coordinateDraftVehicle:
+      'Hi, I want to arrange a visit to see the {vehicle}. My name and phone number are: ',
+    coordinateNoPath: 'The visit to this car is arranged directly with the dealership.',
+    coordinateMessageWhatsapp: 'We will arrange the visit with you: message us on WhatsApp and we will confirm the day and time.',
+    coordinateMessagePhone: 'We will arrange the visit with you: call us and we will confirm the day and time.',
+    coordinateWhatsappCta: 'Message us on WhatsApp',
+    coordinatePhoneCta: 'Call {phone}',
     otherDeviceQ: 'Booked on another device? Message us here and we will sort it out with you',
     otherDeviceDraft: 'Hi, I booked a time from another device and I want to see it.',
     noTimesForDay: 'No times left that day.',

@@ -21,7 +21,7 @@
 
 import { createBookingController, type BookingController } from '../booking-controller';
 import { createBookingStore } from '../booking-store';
-import type { BookingViewState } from '../booking-ui';
+import type { BookingDraftKey, BookingViewState } from '../booking-ui';
 import { resolveLocale, type RemoteWidgetConfig } from '../config';
 import { ensureFontLoaded } from '../fonts';
 import { makeInlineT, makeT } from '../i18n';
@@ -65,6 +65,13 @@ export interface MountBookingOptions {
   locale?: WidgetLocale;
   /** A mode (`'light' | 'dark' | 'auto'`) or the full theme. Default: the tenant's, on the page's own ground. */
   theme?: BookingTheme | BookingThemeMode;
+  /**
+   * The dealership's own contact, for a car whose visit the team arranges: the
+   * coordination screen offers it when the page has no chat. `whatsapp` falls
+   * back to the number in the workspace's public config; `phone` has no other
+   * source, so a page without a chat gives it here (`data-phone`, `data-whatsapp`).
+   */
+  contact?: { whatsapp?: string | null; phone?: string | null };
   /** Called once per confirmed visit; the element also emits `vitrina-booking:done`. */
   onBooked?: (done: BookingDone) => void;
 }
@@ -251,14 +258,41 @@ function mount(el: HTMLElement, options: MountBookingOptions): BookingHandle {
     ensureFontLoaded(theme.font);
   }
 
-  function openChat(draftKey: 'writeUsDraft' | 'otherDeviceDraft'): void {
+  let remoteWhatsapp: string | null = null;
+
+  /** wa.me wants the number as bare international digits. */
+  function waDigits(input: unknown): string | null {
+    if (typeof input !== 'string') return null;
+    const digits = input.replace(/[\s()+\-.]/g, '');
+    return /^\d{8,15}$/.test(digits) ? digits : null;
+  }
+
+  /** The paths besides the chat; the draft names the car, as the chat's does. */
+  function getCoordinationContact(): { whatsappHref: string | null; phone: string | null } {
+    const number = waDigits(options.contact?.whatsapp) ?? remoteWhatsapp;
+    const t = makeT(locale);
+    const draft = vehicleLabel
+      ? t('coordinateDraftVehicle').replace('{vehicle}', vehicleLabel)
+      : t('coordinateDraft');
+    const phone = typeof options.contact?.phone === 'string' ? options.contact.phone.trim().slice(0, 40) : '';
+    return {
+      whatsappHref: number ? `https://wa.me/${number}?text=${encodeURIComponent(draft.trim())}` : null,
+      phone: phone.replace(/\D/g, '').length >= 6 ? phone : null,
+    };
+  }
+
+  function openChat(draftKey: BookingDraftKey): void {
     const chat = chatApi();
     if (!chat) return;
     const it = makeInlineT(locale);
     const draft =
       draftKey === 'otherDeviceDraft'
         ? it('otherDeviceDraft')
-        : vehicleLabel
+        : draftKey === 'coordinateDraft'
+          ? vehicleLabel
+            ? makeT(locale)('coordinateDraftVehicle').replace('{vehicle}', vehicleLabel)
+            : makeT(locale)('coordinateDraft')
+          : vehicleLabel
           ? it('writeUsDraftVehicle', { vehicle: vehicleLabel })
           : it('writeUsDraft');
     try {
@@ -273,6 +307,7 @@ function mount(el: HTMLElement, options: MountBookingOptions): BookingHandle {
   /** Draw the block (once) with what is known so far. */
   function draw(remote: RemoteWidgetConfig | null): void {
     if (destroyed) return;
+    remoteWhatsapp = remote?.whatsapp?.number ?? null;
     locale = resolveLocale(options.locale === 'en' || options.locale === 'es' ? options.locale : undefined, remote);
     if (!view) {
       const style = document.createElement('style');
@@ -304,6 +339,7 @@ function mount(el: HTMLElement, options: MountBookingOptions): BookingHandle {
         },
         getVehicleLabel: () => vehicleLabel,
         hasChat: () => chatApi() !== null,
+        getCoordinationContact,
         onOpenVisits: () => controller?.openVisits(),
         onBackToAgenda: () => controller?.openBooking(),
         onCancelBooked: () => {

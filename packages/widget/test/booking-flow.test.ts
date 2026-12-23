@@ -171,6 +171,7 @@ const APPOINTMENT = {
 let configData: Record<string, unknown>;
 let horizonEnd: string | null;
 let monthSlots: (ym: string) => WireSlot[];
+let availabilityReason: string | null;
 let bookResponse: () => Response;
 let getBookingResponse: () => Response;
 let cancelResponse: () => Response;
@@ -187,6 +188,7 @@ beforeEach(() => {
   configData = { bookingEnabled: true };
   horizonEnd = null;
   monthSlots = defaultMonth;
+  availabilityReason = null;
   availabilityMonths = [];
   configGate = null;
   bookResponse = () =>
@@ -217,6 +219,7 @@ beforeEach(() => {
         slots: monthSlots(ym),
       };
       if (horizonEnd) body.horizon_end = horizonEnd;
+      if (availabilityReason) body.reason = availabilityReason;
       return Promise.resolve(jsonRes(200, body));
     }
     if (u.includes('/widget/appointments')) {
@@ -758,6 +761,81 @@ describe('escape hatches', () => {
     expect(must<HTMLTextAreaElement>('.vtr-input').value).toBe(
       'Hola, quiero reservar una hora. ¿Me avisan cuando haya disponibilidad?',
     );
+    w.destroy();
+  });
+
+  it('a car the team arranges (reason coordination_required): a message and a chat button naming the car, not "no hours"', async () => {
+    monthSlots = () => [];
+    availabilityReason = 'coordination_required';
+    const w = await boot({ vehicleId: 'veekls:abc', vehicleLabel: 'Chevrolet Traverse 2020' });
+    must<HTMLButtonElement>('.vtr-chip-book').click();
+    await vi.waitFor(() => expect(q('.vtr-bk-empty')).not.toBeNull());
+    expect(must('.vtr-bk-empty-title').textContent).toBe(
+      'Coordinamos la visita contigo: déjanos tu nombre y teléfono y te confirmamos día y hora.',
+    );
+    expect(shadowOf().querySelectorAll('.vtr-bk-day').length).toBe(0);
+    expect(q('[data-bk-fallback="writeUsDraft"]')).toBeNull();
+    must<HTMLButtonElement>('[data-bk-fallback="coordinateDraft"]').click();
+    expect(must('.vtr-booking').hidden).toBe(true);
+    expect(must<HTMLTextAreaElement>('.vtr-input').value).toBe(
+      'Hola, quiero coordinar una visita para ver el Chevrolet Traverse 2020. Mi nombre y teléfono son: ',
+    );
+    w.destroy();
+  });
+
+  it('an empty month with another reason, or none, keeps today\'s no-hours state', async () => {
+    for (const reason of [null, 'something_else']) {
+      monthSlots = () => [];
+      availabilityReason = reason;
+      const w = await boot();
+      must<HTMLButtonElement>('.vtr-chip-book').click();
+      await vi.waitFor(() => expect(q('.vtr-bk-empty')).not.toBeNull());
+      expect(must('.vtr-bk-empty-title').textContent).toMatch(/^No hay horas en /);
+      expect(q('[data-bk-fallback="coordinateDraft"]')).toBeNull();
+      expect(q('[data-bk-fallback="writeUsDraft"]')).not.toBeNull();
+      w.destroy();
+      document.querySelectorAll('[data-vitrina-widget]').forEach((n) => n.remove());
+    }
+  });
+
+  it('a booking refused with coordination_required lands on the coordination state, not the generic error', async () => {
+    const w = await boot();
+    await openAgenda();
+    await fillForm();
+    must<HTMLButtonElement>('.vtr-bk-primary').click();
+    await vi.waitFor(() => expect(must('.vtr-bk-step').textContent).toBe('Paso 4 de 4'));
+    bookResponse = () => errorRes(400, { error: { details: { reason: 'coordination_required' } } });
+    must<HTMLButtonElement>('.vtr-bk-primary').click();
+    await vi.waitFor(() => expect(q('[data-bk-fallback="coordinateDraft"]')).not.toBeNull());
+    expect(q('.vtr-bk-error')?.textContent ?? '').toBe('');
+    w.destroy();
+  });
+
+  it('keeps the two refusals apart: blocked goes back to fresh hours, coordination_required to the coordination state', async () => {
+    const w = await boot();
+    await openAgenda();
+    await fillForm();
+    must<HTMLButtonElement>('.vtr-bk-primary').click();
+    await vi.waitFor(() => expect(must('.vtr-bk-step').textContent).toBe('Paso 4 de 4'));
+
+    // The hour closed after the page read it: the hours again, not the coordination state.
+    bookResponse = () => errorRes(400, { error: { details: { reason: 'blocked' } } });
+    monthSlots = (ym) => agendaMonth(ym, ['10:00', '10:30']);
+    must<HTMLButtonElement>('.vtr-bk-primary').click();
+    await vi.waitFor(() => expect(must('.vtr-bk-step').textContent).toBe('Paso 2 de 4'));
+    await vi.waitFor(() => expect(slotButton('10:00').disabled).toBe(true));
+    expect(must('.vtr-bk-error').textContent).toBe('Esa hora ya no está disponible. Elige otra.');
+    expect(q('[data-bk-fallback="coordinateDraft"]')).toBeNull();
+
+    // The next hour is refused because the team arranges this car's visit.
+    slotButton('11:00').click();
+    await vi.waitFor(() => expect(q('.vtr-bk-form')).not.toBeNull());
+    must<HTMLButtonElement>('.vtr-bk-primary').click();
+    await vi.waitFor(() => expect(must('.vtr-bk-step').textContent).toBe('Paso 4 de 4'));
+    bookResponse = () => errorRes(400, { error: { details: { reason: 'coordination_required' } } });
+    must<HTMLButtonElement>('.vtr-bk-primary').click();
+    await vi.waitFor(() => expect(q('[data-bk-fallback="coordinateDraft"]')).not.toBeNull());
+    expect(q('.vtr-bk-error')?.textContent ?? '').toBe('');
     w.destroy();
   });
 

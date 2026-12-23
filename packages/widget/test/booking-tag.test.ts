@@ -227,6 +227,24 @@ describe('booking script', () => {
     expect(server.last('availability').url.search).toContain('vehicle_id=plate%3Azz.bb+13');
   });
 
+  it('reads the dealership contact from data-whatsapp and data-phone for the coordination screen', async () => {
+    server.slots = [];
+    server.reason = 'coordination_required';
+    const el = block({
+      'data-key': PK,
+      'data-vehicle': VEHICLE,
+      'data-vehicle-label': LABEL,
+      'data-whatsapp': '+56 9 5163 8117',
+      'data-phone': '+56 2 2345 6789',
+    });
+    withCurrentScript(SCRIPT);
+    await load();
+    await settled(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector<HTMLAnchorElement>('[data-act="coordinate-whatsapp"]')!.href).toContain('wa.me/56951638117');
+    expect(root.querySelector('[data-act="coordinate-phone"]')!.getAttribute('href')).toBe('tel:+56223456789');
+  });
+
   it('follows the car when a site swaps the attributes on a mounted element', async () => {
     const el = block({ 'data-key': PK, 'data-vehicle': VEHICLE, 'data-vehicle-label': LABEL });
     withCurrentScript(SCRIPT);

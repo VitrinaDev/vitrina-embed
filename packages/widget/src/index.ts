@@ -20,6 +20,7 @@ import {
   type AutoOpenScheduler,
 } from './auto-open';
 import { createBookingController, type BookingController } from './booking-controller';
+import type { BookingDraftKey } from './booking-ui';
 import { createEmitter } from './events';
 import { conversationRef, whatsappHandoffUrl } from './handoff';
 import {
@@ -393,6 +394,15 @@ export function init(config: WidgetConfig): WidgetInstance {
   /** The clinic flow's controller, when this tenant is a clinic (#3707). */
   let clinicBooking: ClinicBookingController | null = null;
 
+  /** The words a booking hand-off pre-types; the coordination draft names the car. */
+  function draftText(draftKey: BookingDraftKey): string {
+    const t = makeT(resolved.locale);
+    if (draftKey === 'coordinateDraft' && vehicleLabel) {
+      return t('coordinateDraftVehicle').replace('{vehicle}', vehicleLabel);
+    }
+    return t(draftKey);
+  }
+
   /**
    * The booking flow the chip opens, chosen from the tenant's configuration:
    * the clinic flow for a clinic with a live online-booking landing, the
@@ -413,7 +423,7 @@ export function init(config: WidgetConfig): WidgetInstance {
           onChatFallback: (draftKey) => {
             if (destroyed) return;
             ui.closeBooking();
-            ui.focusComposer(makeT(resolved.locale)(draftKey));
+            ui.focusComposer(draftText(draftKey));
           },
           onClose: () => {
             if (!destroyed) ui.closeBooking();
@@ -441,7 +451,7 @@ export function init(config: WidgetConfig): WidgetInstance {
           // watches: it drops the visitor into the conversation with the words
           // already typed, where a human can actually act.
           ui.closeBooking();
-          ui.focusComposer(makeT(resolved.locale)(draftKey));
+          ui.focusComposer(draftText(draftKey));
         },
         onClose: () => {
           if (!destroyed) ui.closeBooking();

@@ -139,6 +139,9 @@ export interface BookingVisitView {
   upcoming: boolean;
 }
 
+/** The words a hand-off to the chat can pre-type. */
+export type BookingDraftKey = 'writeUsDraft' | 'otherDeviceDraft' | 'coordinateDraft';
+
 export interface BookingViewState {
   step: BookingStep;
   /** First day of the month on screen (local Date). */
@@ -160,6 +163,12 @@ export interface BookingViewState {
   nextMonthHasSlots: boolean;
   /** Disable forward navigation — the agenda genuinely stops here. */
   nextMonthBlocked: boolean;
+  /**
+   * The server answered no hours BECAUSE the team arranges this car's visit
+   * (`reason: 'coordination_required'`): show the coordination state, not "no
+   * hours". Absent/false ⇒ every screen is exactly as before.
+   */
+  coordinationRequired?: boolean;
   /** The just-confirmed booking. */
   booked: { displayId: string; when: string } | null;
   visits: BookingVisitView[];
@@ -204,7 +213,7 @@ export interface BookingCallbacks {
   onConfirmCancel(): void;
   onBookAgain(): void;
   /** Drop into the chat with a draft — the cross-device and waitlist escapes. */
-  onChatFallback(draftKey: 'writeUsDraft' | 'otherDeviceDraft'): void;
+  onChatFallback(draftKey: BookingDraftKey): void;
   onRetry(): void;
   /** The resumen pane just painted its Turnstile slot — mount into it. */
   onTurnstileSlot(el: HTMLElement): void;
@@ -586,7 +595,7 @@ export function createBookingUi(opts: BookingUiOptions): BookingUi {
   }
 
   /** A low-tone line that hands the visitor to a human instead of a dead end. */
-  function fallbackLine(key: 'writeUsDraft' | 'otherDeviceDraft', copy: StringKey): HTMLElement {
+  function fallbackLine(key: BookingDraftKey, copy: StringKey): HTMLElement {
     const btn = document.createElement('button');
     btn.className = 'vtr-bk-fallback';
     btn.type = 'button';
@@ -598,6 +607,15 @@ export function createBookingUi(opts: BookingUiOptions): BookingUi {
   // --- fecha ----------------------------------------------------------------
   function renderFecha(state: BookingViewState): Node {
     const wrap = document.createDocumentFragment();
+    if (state.coordinationRequired && !state.loading) {
+      // No calendar to browse: the team arranges this visit. Say so, and make
+      // the one thing the visitor can do a real, working button.
+      const coord = el('div', 'vtr-bk-empty');
+      coord.appendChild(el('div', 'vtr-bk-empty-title', t()('coordinateMessage')));
+      coord.appendChild(fallbackLine('coordinateDraft', 'coordinateCta'));
+      wrap.appendChild(coord);
+      return wrap;
+    }
     const loc = locale();
 
     const nav = el('div', 'vtr-bk-nav');
@@ -1306,7 +1324,11 @@ export function createBookingUi(opts: BookingUiOptions): BookingUi {
     if (data.bkSlot) return callbacks.onPickSlot(data.bkSlot);
     if (data.bkNav) return data.bkNav === 'prev' ? callbacks.onPrevMonth() : callbacks.onNextMonth();
     if (data.bkCancel) return callbacks.onAskCancel(data.bkCancel);
-    if (data.bkFallback === 'writeUsDraft' || data.bkFallback === 'otherDeviceDraft') {
+    if (
+      data.bkFallback === 'writeUsDraft' ||
+      data.bkFallback === 'otherDeviceDraft' ||
+      data.bkFallback === 'coordinateDraft'
+    ) {
       return callbacks.onChatFallback(data.bkFallback);
     }
     if (data.bkRetry) return callbacks.onRetry();

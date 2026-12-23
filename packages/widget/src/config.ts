@@ -193,6 +193,12 @@ export interface AvailabilityResult {
    */
   horizonEnd?: string;
   bookingHorizonDays?: number;
+  /**
+   * Why an empty answer is empty, when the server says. Only
+   * `coordination_required` is read (the team arranges this car's visit with
+   * the visitor); absent on an older server, which changes nothing.
+   */
+  reason?: string;
 }
 
 /**
@@ -242,7 +248,8 @@ export type BookFailureReason =
   | 'missing_token'
   | 'invalid_token'
   | 'timeout_or_duplicate'
-  | 'outage';
+  | 'outage'
+  | 'coordination_required';
 
 // --- Resolved config --------------------------------------------------------
 
