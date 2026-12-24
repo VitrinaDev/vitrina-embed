@@ -57,7 +57,8 @@
     "build": "tsup",
     "size": "node scripts/size-report.mjs",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bash ../../scripts/typecheck-tsrs.sh",
+    "typecheck:tsc": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "echo 'lint: no-op (typecheck + tests are the hard gate)' && exit 0"
