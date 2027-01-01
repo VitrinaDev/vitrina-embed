@@ -229,6 +229,8 @@ describe('an address past its hour', () => {
     const before = reads();
     fail(photos()[0]);
     await vi.waitFor(() => expect(photos()[0].src).toBe(`${A}?exp=2`));
+    expect(photos()[0].closest('a')?.querySelector('svg')).toBeNull();
+    expect(photos()[0].closest('a')?.hasAttribute('aria-label')).toBe(false);
     expect((photos()[0].closest('a') as HTMLAnchorElement).href).toBe(`${A}?exp=2`);
     // The one that loaded is not loaded again, but opens at its new address.
     expect(photos()[1].src).toBe('https://api.example.com/m/b?exp=1');
@@ -311,7 +313,9 @@ describe('an address past its hour', () => {
     fail(photos()[0]);
     await settle();
     expect(shadowOf().querySelector('.vtr-media-gone')).toBeNull();
-    expect(shadowOf().querySelector('.vtr-media-off')).toBeTruthy();
+    const off = shadowOf().querySelector('.vtr-media-off') as HTMLElement;
+    expect(off.querySelectorAll('svg')).toHaveLength(1);
+    expect(off.getAttribute('aria-label')).toBe('Fotos');
     w.destroy();
   });
 

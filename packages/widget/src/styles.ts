@@ -223,6 +223,7 @@ export const STYLES = `
   color: var(--vtr-muted); font-size: 12.5px; line-height: 1.35; text-align: center;
 }
 .vtr-media-off .vtr-media-img { display: none; }
+.vtr-media-off svg { width: 28px; height: 28px; opacity: 0.55; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Catalog card (vehicle, product, property…), rendered INSIDE an outbound bubble beneath the AI's prose. */
 .vtr-card {

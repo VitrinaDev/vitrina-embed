@@ -410,6 +410,11 @@ const ICONS = {
     'M9 13h6',
     'M9 16.5h4',
   ],
+  photo: [
+    'M5 4.5h14A1.5 1.5 0 0 1 20.5 6v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5z',
+    'm4 17 4.8-4.8 3.7 3.7 3-3 4.5 4.5',
+    'M14.8 8.8h.01',
+  ],
   download: ['M12 4v11', 'm7.5 11 4.5 4.5 4.5-4.5', 'M5 19.5h14'],
   // Host Home actions (0.27.0): a chat bubble with a handset, and a sparkle.
   whatsapp: [
@@ -1322,6 +1327,19 @@ export function createWidgetUI(opts: WidgetUiOptions): WidgetUi {
     return wrap.childElementCount > 0 ? wrap : null;
   }
 
+  /** A photo that did not load: a faint picture in its place, named for a screen reader. */
+  function photoOff(link: HTMLElement, off: boolean): void {
+    if (link.classList.contains('vtr-media-off') === off) return;
+    link.classList.toggle('vtr-media-off', off);
+    if (off) {
+      link.setAttribute('aria-label', t('haSellPhotosTitle'));
+      link.appendChild(strokeIcon(ICONS.photo));
+    } else {
+      link.removeAttribute('aria-label');
+      link.querySelector('svg')?.remove();
+    }
+  }
+
   /** What stands where a photo that no longer exists was. */
   function photoGone(): HTMLElement {
     const el = document.createElement('div');
@@ -1362,7 +1380,7 @@ export function createWidgetUI(opts: WidgetUiOptions): WidgetUi {
       img.addEventListener('load', () => callbacks.onPhotoLoaded?.(messageId, slot));
       img.addEventListener('error', () => {
         if (!img.isConnected) return;
-        link.classList.add('vtr-media-off');
+        photoOff(link, true);
         callbacks.onPhotoFailed?.(messageId, slot);
       });
       link.appendChild(img);
@@ -2283,7 +2301,7 @@ export function createWidgetUI(opts: WidgetUiOptions): WidgetUi {
         link.href = href;
         // A photo already on screen stays; only one that failed loads again.
         if (img && link.classList.contains('vtr-media-off')) {
-          link.classList.remove('vtr-media-off');
+          photoOff(link, false);
           img.src = href;
         }
       }
