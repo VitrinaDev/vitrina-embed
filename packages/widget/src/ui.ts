@@ -59,6 +59,7 @@ import {
   validateHttpUrl,
   validateLogoUrl,
 } from './theme';
+import { slotUrl, type MediaSlot } from './media-links';
 import type { WidgetFont, WidgetHomeAction, WidgetHomePrompt, WidgetLocale, WidgetTheme } from './types';
 
 export type BannerState = 'none' | 'offline' | 'reconnecting' | 'error' | 'sending';
@@ -74,6 +75,14 @@ export interface WidgetUiCallbacks {
   onRequestClose(): void;
   /** Retry a failed send, re-using its ORIGINAL client message id (idempotent). */
   onRetry(clientMessageId: string): void;
+  /** A photo or file is opened. A promise = its address is old; open the one it gives. */
+  onOpenMedia?(messageId: string, slot: MediaSlot): Promise<string | undefined> | null;
+  /** A photo did not load. */
+  onPhotoFailed?(messageId: string, slot: MediaSlot): void;
+  /** A photo loaded. */
+  onPhotoLoaded?(messageId: string, slot: MediaSlot): void;
+  /** A photo that no longer exists. */
+  isPhotoGone?(messageId: string, slot: MediaSlot): boolean;
   /** A button under a transcript line (demo mode's «Seguir probando», «¿Entro?»). */
   onNoticeAction?(id: 'demo_yes' | 'demo_no' | 'demo_resume'): void;
   /** The booking chip. Absent ⇒ no booking surface is ever constructed. */
@@ -187,6 +196,8 @@ export interface WidgetUi {
    * can therefore never lose one.
    */
   renderMessages(messages: WidgetMessage[], notices?: WidgetNotice[]): void;
+  /** New addresses for one message's photos and files, without moving the transcript. */
+  refreshMedia(message: WidgetMessage): void;
   setBanner(state: BannerState): void;
   /** Unread replies waiting behind a closed panel. 0 hides the badge. */
   setUnread(count: number): void;
@@ -1250,7 +1261,13 @@ export function createWidgetUI(opts: WidgetUiOptions): WidgetUi {
    * viewer and download from there). URLs are validated like every other.
    */
   function fileCards(
-    files: Array<{ url: string; filename?: string | null; mimeType?: string | null; size?: number | null }>,
+    files: Array<{
+      url: string;
+      slot: MediaSlot;
+      filename?: string | null;
+      mimeType?: string | null;
+      size?: number | null;
+    }>,
   ): HTMLElement | null {
     const wrap = document.createElement('div');
     wrap.className = 'vtr-files';
@@ -1274,6 +1291,7 @@ export function createWidgetUI(opts: WidgetUiOptions): WidgetUi {
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.setAttribute('download', name);
+      link.dataset.slot = f.slot;
       const icon = document.createElement('span');
       icon.className = 'vtr-file-icon';
       icon.appendChild(strokeIcon(ICONS.file));
@@ -1304,18 +1322,33 @@ export function createWidgetUI(opts: WidgetUiOptions): WidgetUi {
     return wrap.childElementCount > 0 ? wrap : null;
   }
 
+  /** What stands where a photo that no longer exists was. */
+  function photoGone(): HTMLElement {
+    const el = document.createElement('div');
+    el.className = 'vtr-media-gone';
+    el.textContent = t('photoGone');
+    return el;
+  }
+
   /**
    * Attachment images for a media row, ABOVE the prose (the caption reads
    * under its photo, WhatsApp-style). URLs were filtered server-side and are
    * validated again here; an unusable URL is skipped rather than rendered
    * broken. Each image links out to its full-size original.
    */
-  function mediaImages(urls: string[]): HTMLElement | null {
+  function mediaImages(
+    photos: Array<{ url: string; slot: MediaSlot }>,
+    messageId: string,
+  ): HTMLElement | null {
     const wrap = document.createElement('div');
     wrap.className = 'vtr-media';
-    for (const raw of urls) {
-      const href = validateLogoUrl(raw);
+    for (const { url, slot } of photos) {
+      const href = validateLogoUrl(url);
       if (!href) continue;
+      if (callbacks.isPhotoGone?.(messageId, slot)) {
+        wrap.appendChild(photoGone());
+        continue;
+      }
       const link = document.createElement('a');
       link.href = href;
       link.target = '_blank';
@@ -1325,6 +1358,13 @@ export function createWidgetUI(opts: WidgetUiOptions): WidgetUi {
       img.src = href;
       img.alt = '';
       img.loading = 'lazy';
+      link.dataset.slot = slot;
+      img.addEventListener('load', () => callbacks.onPhotoLoaded?.(messageId, slot));
+      img.addEventListener('error', () => {
+        if (!img.isConnected) return;
+        link.classList.add('vtr-media-off');
+        callbacks.onPhotoFailed?.(messageId, slot);
+      });
       link.appendChild(img);
       wrap.appendChild(link);
     }
@@ -2172,16 +2212,16 @@ export function createWidgetUI(opts: WidgetUiOptions): WidgetUi {
             if (m.status) el.setAttribute('data-status', m.status);
             // Photos ride ABOVE the caption. A row whose every URL fails
             // validation is simply its caption — never a blank bubble.
-            const imageUrls = (m.mediaUrls ?? []).filter((u) => !isDocumentUrl(u));
+            const urls = (m.mediaUrls ?? []).map((url, i) => ({ url, slot: `m${i}` }));
+            const photos = urls.filter((u) => !isDocumentUrl(u.url));
             const docFiles = [
-              ...(Array.isArray(m.files) ? m.files : []),
-              ...(m.mediaUrls ?? [])
-                .filter(isDocumentUrl)
-                .filter((u) => !(m.files ?? []).some((f) => f.url === u))
-                .map((url) => ({ url })),
+              ...(Array.isArray(m.files) ? m.files : []).map((f, i) => ({ ...f, slot: `f${i}` })),
+              ...urls
+                .filter((u) => isDocumentUrl(u.url))
+                .filter((u) => !(m.files ?? []).some((f) => f.url === u.url)),
             ];
-            if (imageUrls.length > 0) {
-              const media = mediaImages(imageUrls);
+            if (photos.length > 0) {
+              const media = mediaImages(photos, String(m.id));
               if (media) el.prepend(media);
             }
             if (docFiles.length > 0) {
@@ -2225,6 +2265,28 @@ export function createWidgetUI(opts: WidgetUiOptions): WidgetUi {
         messagesEl.appendChild(chrome.replyChips(last.replyChips));
       }
       scrollToBottom();
+    },
+    refreshMedia(m: WidgetMessage): void {
+      const id = String(m.id);
+      const el = [...messagesEl.querySelectorAll<HTMLElement>('.vtr-msg')].find(
+        (b) => b.dataset.id === id,
+      );
+      for (const link of el?.querySelectorAll<HTMLAnchorElement>('a[data-slot]') ?? []) {
+        const slot = link.dataset.slot ?? '';
+        const img = link.querySelector('img');
+        if (img && callbacks.isPhotoGone?.(id, slot)) {
+          link.replaceWith(photoGone());
+          continue;
+        }
+        const href = validateLogoUrl(slotUrl(m, slot));
+        if (!href) continue;
+        link.href = href;
+        // A photo already on screen stays; only one that failed loads again.
+        if (img && link.classList.contains('vtr-media-off')) {
+          link.classList.remove('vtr-media-off');
+          img.src = href;
+        }
+      }
     },
     setBanner(state: BannerState): void {
       bannerState = state;
@@ -2548,6 +2610,26 @@ export function createWidgetUI(opts: WidgetUiOptions): WidgetUi {
   on(launcher, 'click', () => callbacks.onRequestOpen());
   on(closeBtn, 'click', () => callbacks.onRequestClose());
 
+  /**
+   * An address on screen past its hour would open an error page. The tab opens
+   * inside the tap (a browser blocks one opened later) and then goes to the new
+   * address. Where no tab can be opened, the link already carries the new
+   * address for the next tap.
+   */
+  function openMedia(e: MouseEvent, target: HTMLElement | null): void {
+    const link = target?.closest?.('a[data-slot]') as HTMLAnchorElement | null;
+    const id = (link?.closest('.vtr-msg') as HTMLElement | null)?.dataset.id;
+    if (!link || !id || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const fresh = callbacks.onOpenMedia?.(id, link.dataset.slot ?? '');
+    if (!fresh) return;
+    e.preventDefault();
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    void fresh.then((url) => {
+      tab?.location.replace(validateLogoUrl(url) ?? link.href);
+    });
+  }
+
   // ONE delegated listener for every retry button, present and future. Retry
   // buttons are rebuilt on each repaint, so binding per-button would grow the
   // tracked-listener array without bound.
@@ -2558,6 +2640,7 @@ export function createWidgetUI(opts: WidgetUiOptions): WidgetUi {
     const cardMessage = (target?.closest?.('[data-card-message]') as HTMLElement | null)?.dataset
       .cardMessage;
     if (cardMessage) sendAsVisitor(cardMessage);
+    openMedia(e as MouseEvent, target);
     const action = target?.dataset?.noticeAction;
     if (action === 'demo_yes' || action === 'demo_no' || action === 'demo_resume') {
       callbacks.onNoticeAction?.(action);

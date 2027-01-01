@@ -1,5 +1,15 @@
 # @vitrina/widget
 
+## 0.32.3
+
+**Photos and files open in a chat left open for more than an hour.** Patch; no change for whoever installs it.
+
+- Before a file or a full-size photo is opened, an address read more than 50 minutes ago is asked for again. The tab
+  opens with the tap and goes to the new address.
+- A photo that does not load is asked for again, once. If it still does not load, its place says «Esta foto ya no está
+  disponible» («This photo is no longer available») instead of showing the browser's broken icon.
+- Without a connection nothing is called unavailable: a plain box stands there until the chat is next painted.
+
 ## 0.32.2
 
 **An hour the business closed says so** (vitrina-app#13234). Patch; no change for whoever installs it.

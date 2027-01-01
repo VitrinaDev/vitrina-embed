@@ -52,6 +52,7 @@ import {
   newDemoSessionId,
 } from './demo-mode';
 import { makeT } from './i18n';
+import { createMediaLinks } from './media-links';
 import { MAX_PHOTO_BYTES, preparePhoto } from './photo';
 import { createRemoteConfigCache } from './remote-config';
 import { createTokenStore } from './token-store';
@@ -227,6 +228,19 @@ export function init(config: WidgetConfig): WidgetInstance {
   let unitId: string | null = null;
   let vehicleLabel: string | null = resolved.vehicleLabel;
   let messages: WidgetMessage[] = [];
+  const mediaLinks = createMediaLinks({
+    row: (id) => messages.find((m) => String(m.id) === id),
+    read: (since) => transport.fetchHistory(since),
+    renewed: (rows) => {
+      if (destroyed) return;
+      messages = mergeMessages(messages, rows);
+      for (const row of rows) ui.refreshMedia(row);
+    },
+    repaint: (id) => {
+      const row = messages.find((m) => String(m.id) === id);
+      if (row && !destroyed) ui.refreshMedia(row);
+    },
+  });
   let cursor: string | undefined;
   let destroyed = false;
   let bootstrapped = false;
@@ -694,6 +708,12 @@ export function init(config: WidgetConfig): WidgetInstance {
       onRetry: (clientMessageId) => {
         void retryFlow(clientMessageId);
       },
+      onOpenMedia: (id, slot) => mediaLinks.open(id, slot),
+      onPhotoFailed: (id, slot) => {
+        void mediaLinks.failed(id, slot);
+      },
+      onPhotoLoaded: (id, slot) => mediaLinks.loaded(id, slot),
+      isPhotoGone: (id, slot) => mediaLinks.isGone(id, slot),
       onNoticeAction: (id) => onNoticeAction(id),
       onBookingOpen: () => {
         if (!bookingEnabled) return;
@@ -886,6 +906,7 @@ export function init(config: WidgetConfig): WidgetInstance {
       ).length;
 
       messages = mergeMessages(messages, res.messages);
+      mediaLinks.received(res.messages);
       cursor = latestServerCursor(messages);
 
       // The reply landed. Whoever was composing has finished, whatever the
