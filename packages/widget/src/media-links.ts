@@ -8,6 +8,8 @@ import { isLocalId, type HistoryOutcome, type WidgetMessage, type WidgetMessageD
 export const LINK_STALE_MS = 50 * 60_000;
 /** How long a tap waits for the new address before it opens the one it has. */
 const OPEN_WAIT_MS = 8_000;
+/** A read that takes longer has failed: the ones behind it must not wait for it. */
+const READ_WAIT_MS = 15_000;
 
 /** `m0` = the first of `mediaUrls`; `f0` = the first of `files`. */
 export type MediaSlot = string;
@@ -44,6 +46,7 @@ export function createMediaLinks(host: MediaLinksHost): MediaLinks {
   const retried = new Set<string>();
   const gone = new Set<string>();
   let queue: Promise<unknown> = Promise.resolve();
+  let failures = 0;
 
   function received(rows: WidgetMessageDto[]): void {
     for (const row of rows) {
@@ -55,20 +58,31 @@ export function createMediaLinks(host: MediaLinksHost): MediaLinks {
 
   /**
    * Read the message again. One read at a time: it brings the later messages
-   * too, so several old photos on screen cost one request, not one each.
+   * too, so several old photos on screen cost one request, not one each. A read
+   * that fails answers for all that were waiting behind it.
    * False = the read failed.
    */
   function renew(id: string, answered?: () => void): Promise<boolean> {
     const before = readCount.get(id);
+    const failuresBefore = failures;
     const run = queue.then(async () => {
+      if (failures !== failuresBefore) return false;
       if (readCount.get(id) !== before) {
         answered?.();
         return true;
       }
       const row = host.row(id);
       if (!row) return false;
-      const res = await host.read(row.createdAt);
-      if (!res.ok) return false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<HistoryOutcome>((done) => {
+        timer = setTimeout(() => done({ ok: false, status: null }), READ_WAIT_MS);
+      });
+      const res = await Promise.race([host.read(row.createdAt), late]);
+      clearTimeout(timer);
+      if (!res.ok) {
+        failures += 1;
+        return false;
+      }
       const known = res.messages.filter((m) => host.row(String(m.id)));
       received(known);
       // Before the new addresses reach the page: a photo may fail at once.

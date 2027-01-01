@@ -244,20 +244,28 @@ describe('an address past its hour', () => {
     w.destroy();
   });
 
-  it('several old photos cost one read', async () => {
-    const rows = (exp: number): Row[] =>
-      [0, 1, 2].map((i) => ({
-        ...mediaRow([`https://api.example.com/m/${i}?exp=${exp}`])[0],
-        id: `srv_${i}`,
-        createdAt: `2026-08-04T00:00:0${i}.000Z`,
-      }));
+  const rows = (exp: number): Row[] =>
+    [0, 1, 2].map((i) => ({
+      ...mediaRow([`https://api.example.com/m/${i}?exp=${exp}`])[0],
+      id: `srv_${i}`,
+      createdAt: `2026-08-04T00:00:0${i}.000Z`,
+    }));
+
+  it('several old photos cost one read, also when it fails', async () => {
     const w = await opened(rows(1), '.vtr-media-img');
     history = rows(2);
     const before = reads();
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(() => Promise.resolve(emptyRes(500)));
+    photos().forEach(fail);
+    await settle();
+    expect(reads()).toBe(before + 1);
+
+    fetchMock.mockImplementation(answer);
     photos().forEach(fail);
     await vi.waitFor(() => expect(photos().every((p) => p.src.endsWith('exp=2'))).toBe(true));
     await settle();
-    expect(reads()).toBe(before + 1);
+    expect(reads()).toBe(before + 2);
     w.destroy();
   });
 
@@ -302,6 +310,22 @@ describe('an address past its hour', () => {
     expect(reads()).toBe(before + 1);
     expect(shadowOf().querySelectorAll('.vtr-media-gone')).toHaveLength(1);
     expect(photos().map((p) => p.src)).toEqual([`${A}?exp=2`]);
+    w.destroy();
+  });
+
+  it('a read that never answers does not hold up the next one', async () => {
+    const w = await opened(rows(1), '.vtr-media-img');
+    history = rows(2);
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fail(photos()[0]);
+    await vi.advanceTimersByTimeAsync(15_000);
+    vi.useRealTimers();
+    fetchMock.mockImplementation(answer);
+    fail(photos()[1]);
+    await vi.waitFor(() => expect(photos()[1].src).toBe('https://api.example.com/m/1?exp=2'));
+    expect(shadowOf().querySelector('.vtr-media-gone')).toBeNull();
     w.destroy();
   });
 
