@@ -155,6 +155,8 @@ export interface WidgetStrings {
   photoTooLarge: string;
   fileDownload: string;
   fileOpen: string;
+  /** Where a photo that no longer exists was. */
+  photoGone: string;
 
   /** Overlay titles. Buy and sell reuse their card titles; search cannot — its
    *  card title is a question, which does not read as a header. */
@@ -521,6 +523,7 @@ export const STRINGS: Record<WidgetLocale, WidgetStrings> = {
     photoTooLarge: 'La foto es muy pesada. Prueba con otra.',
     fileDownload: 'Descargar',
     fileOpen: 'Abrir',
+    photoGone: 'Esta foto ya no está disponible',
 
     haSearchTitle: 'Lo buscamos por ti',
     haSellCarTitle: 'Tu auto',
@@ -829,6 +832,7 @@ export const STRINGS: Record<WidgetLocale, WidgetStrings> = {
     photoTooLarge: 'That photo is too large. Try another one.',
     fileDownload: 'Download',
     fileOpen: 'Open',
+    photoGone: 'This photo is no longer available',
 
     haSearchTitle: "We'll find it for you",
     haSellCarTitle: 'Your car',

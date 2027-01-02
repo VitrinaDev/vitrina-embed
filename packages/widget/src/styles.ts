@@ -210,12 +210,20 @@ export const STYLES = `
 .vtr-media { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
 .vtr-media:last-child { margin-bottom: 0; }
 /* Two or more photos (a leak, a crack): a tidy grid, not a tall stack. */
-.vtr-media:has(> a + a) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.vtr-media:has(> a + a) .vtr-media-img { width: 100%; height: 110px; object-fit: cover; }
+.vtr-media:has(> * + *) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.vtr-media:has(> * + *) .vtr-media-img { width: 100%; height: 110px; object-fit: cover; }
 .vtr-media-img {
   display: block; max-width: 100%; border-radius: 10px;
   background: var(--vtr-bubble-out);
 }
+/* A photo that did not load, and one that no longer exists: a quiet box, never the browser's broken icon. */
+.vtr-media-off, .vtr-media-gone {
+  display: grid; place-items: center; box-sizing: border-box; min-width: 0; min-height: 110px; padding: 12px;
+  border: 1px solid var(--vtr-border); border-radius: 10px; background: var(--vtr-surface);
+  color: var(--vtr-muted); font-size: 12.5px; line-height: 1.35; text-align: center;
+}
+.vtr-media-off .vtr-media-img { display: none; }
+.vtr-media-off svg { width: 28px; height: 28px; opacity: 0.55; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Catalog card (vehicle, product, property…), rendered INSIDE an outbound bubble beneath the AI's prose. */
 .vtr-card {
